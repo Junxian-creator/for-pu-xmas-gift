@@ -188,7 +188,7 @@ h3{font-size:13px;margin:14px 0 4px;color:var(--sub)}
     .pz-paper{width:min(84vw,372px);max-height:78vh;overflow:auto;touch-action:pan-y;padding:30px 28px 24px;border-radius:5px;background:linear-gradient(170deg,#FFFEFB,#FAF2E5);box-shadow:0 22px 46px rgba(96,68,44,.22),inset 0 0 0 1px rgba(201,160,90,.35),inset 0 0 0 6px #FFFDF8,inset 0 0 0 7px rgba(201,160,90,.28);opacity:0;transform:translateY(12vh) scale(.8);transition:transform .95s cubic-bezier(.2,.9,.3,1),opacity .6s ease}
     .pz-paper.in{opacity:1;transform:none;pointer-events:auto}
     .pz-paper.out{opacity:0;transform:translateY(-6vh);transition-duration:.4s}
-    .pz-paper p{font-family:var(--serif);font-size:16.5px;line-height:1.95;margin:0 0 6px;color:#463B34;letter-spacing:.03em;opacity:0;transform:translateY(6px);transition:opacity .9s ease,transform .9s ease}
+    .pz-paper p{white-space:pre-line;font-family:var(--serif);font-size:16.5px;line-height:1.95;margin:0 0 6px;color:#463B34;letter-spacing:.03em;opacity:0;transform:translateY(6px);transition:opacity .9s ease,transform .9s ease}
     .pz-paper.in p{opacity:1;transform:none}
     .pz-paper .to{font-size:19px;font-weight:700}
     .pz-paper .from{text-align:right;color:#8A6A3A;margin-top:12px}
@@ -372,10 +372,10 @@ h3{font-size:13px;margin:14px 0 4px;color:var(--sub)}
   <div id="pzLetter" class="pz-letter">
     <div id="pzEnv" class="pz-env"><i class="in"></i><i class="front"></i><i class="flap"></i>
       <button id="pzSeal" class="pz-seal" type="button" aria-label="打開信封"><svg viewBox="0 0 80 80" aria-hidden="true"><path d="M40 3c9-1 13 4 20 7s11 8 13 16 5 12 3 20-6 12-11 18-12 9-20 11-14 3-22-1-12-8-16-15S1 47 3 38s4-13 10-20S30 4 40 3z" fill="url(#pzWax)"/><circle cx="40" cy="40" r="25" fill="none" stroke="#7F1F26" stroke-width="2.2" opacity=".65"/><circle cx="40.6" cy="40.8" r="25" fill="none" stroke="#E98B86" stroke-width="1" opacity=".55"/><use href="#pzChar"/><path d="M17 24c5-9 13-13 21-14" fill="none" stroke="#fff" stroke-width="3" stroke-linecap="round" opacity=".28"/></svg><svg viewBox="0 0 80 80" aria-hidden="true"><path d="M40 3c9-1 13 4 20 7s11 8 13 16 5 12 3 20-6 12-11 18-12 9-20 11-14 3-22-1-12-8-16-15S1 47 3 38s4-13 10-20S30 4 40 3z" fill="url(#pzWax)"/><circle cx="40" cy="40" r="25" fill="none" stroke="#7F1F26" stroke-width="2.2" opacity=".65"/><circle cx="40.6" cy="40.8" r="25" fill="none" stroke="#E98B86" stroke-width="1" opacity=".55"/><use href="#pzChar"/><path d="M17 24c5-9 13-13 21-14" fill="none" stroke="#fff" stroke-width="3" stroke-linecap="round" opacity=".28"/></svg></button></div>
-    <div id="pzPaper" class="pz-paper"><div id="pzLines"></div><button id="pzNext" class="pz-btn" type="button">拆禮物</button></div>
+    <div id="pzPaper" class="pz-paper"><div id="pzLines"></div><button id="pzNext" class="pz-btn" type="button">收下這份禮物</button></div>
   </div>
   <div id="pzClue" class="pz-clue"></div>
-  <div id="pzEnd" class="pz-end hidden"><p id="pzDesc"></p><button id="pzAccept" class="pz-btn" type="button">收下這份禮物</button><button id="pzReplay" class="link" type="button">再看一次</button></div>
+  <div id="pzEnd" class="pz-end hidden"><p id="pzDesc"></p><button id="pzAccept" class="pz-btn" type="button">還有一封信給妳</button><button id="pzReplay" class="link" type="button">再看一次</button></div>
   <button id="prizeCloseBtn" class="icon-btn prize-skip hidden" type="button" aria-label="關閉"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"><path d="M6 6l12 12M18 6L6 18"/></svg></button>
 </div>
 
@@ -476,9 +476,9 @@ TT.CONFIG = {
 
   // ===== 專屬台詞庫（之後可自行改寫；短句比較有節奏） =====
   lines: {
-    serve: ['接好囉，要發球了！', '看清楚旋轉喔！', '這球有認真喔！', '別大意呀！'],
-    playerPoint: ['哇這球太兇了吧！', '這角度怎麼接啦！', '算妳厲害，下一球討回來！', '好球，我認輸一分！'],   // 噗得分時
-    playerMiss: ['沒關係，這球我偷放轉！', '差一點點就過了！', '深呼吸，下一球回來！', '再試一拍就抓到感覺了！'], // 噗失分時
+    serve: ['再來會不會放颱風假', '妳就喜歡胖胖的東西', '連餅乾都不會開還想打贏我'],
+    playerPoint: ['讓妳8分啦', '愛生氣愛生氣', '哇這球太兇了吧！', '算妳厲害，下一球討回來！'],   // 噗得分時
+    playerMiss: ['愛生氣愛生氣', '連餅乾都不會開還想打贏我', '妳就喜歡胖胖的東西'], // 噗失分時
     smash: ['太猛了吧這扣殺！', '救命這球速超快！'],
     edge: ['欸擦邊球太幸運了吧！', '居然壓到最邊邊！'],
     let: ['擦網，重發一次～'],
@@ -487,6 +487,7 @@ TT.CONFIG = {
     winChallenge: ['0:8 居然真的逆轉成功了！聖誕禮物確定歸妳，聖誕快樂！'],
     loseChallenge: ['差一點就逆轉了！再試一次，禮物就在前面等妳喔！'],
     bossIntro: '不給妳提示喔，看我的動作猜旋轉！',
+    challengeIntro: '讓妳8分啦',   // 0:8 挑戰開場
     assistHint: '對手好像有點累了⋯⋯',
   },
 
@@ -497,13 +498,14 @@ TT.CONFIG = {
     targetScore: 11,
     capScore: 15,           // 平分拉鋸時，先到 15 分直接獲勝
     assist: { startAfterLosses: 1, maxLevel: 5, showHint: true },
-    // 拆禮物第一幕的信（可自由改，一行一段；第一行會自動帶入她的實際戰績）
+    // 禮物揭曉之後的信（可自由改：letterTo 開頭、letter 一段一則、\n 代表同段換行、letterFrom 署名）
+    letterTo: 'For 最可愛生氣的噗：',
     letter: [
-      '0:8 的時候，我以為這場穩了。',
-      '結果妳一分一分追回來，真的很帥。',
-      '謝謝妳一直在我身邊，聖誕快樂。',
+      '希望噗每次戴上耳機時，都能夠得到更多的安全感，就像是我在身旁陪著妳一樣！',
+      '也希望在遇到不開心或難過的事物時，可以戴上耳機享受喜歡的聲音，慢慢舒緩那些情緒～',
+      '謝謝噗陪我過聖誕節！\n🎄祝聖誕快樂🎄',
     ],
-    letterFrom: '輸得很開心的我',
+    letterFrom: '最愛妳也最可愛的咪',
     // 擦水晶球時依序出現的線索
     clues: ['白白的，小小一個', '打開來有兩個', '戴上它，練球路上都有歌'],
     // 水晶球裡的獎品（注意：網站原始碼是公開的，懂程式的人打開原始碼就能提前看到）
@@ -2078,7 +2080,8 @@ TT.Drama = (() => {
 TT.Match = (() => {
   const CF = TT.CONFIG, V = TT.V, P = TT.Physics, S = TT.Shots, R = TT.Render, A = TT.Audio, FX = TT.FX;
   const HL = P.HL;
-  const pick = (arr) => arr[Math.floor(Math.random() * arr.length)];
+  let lastPick = '';
+  const pick = (arr) => { const a = arr.length > 1 ? arr.filter((t) => t !== lastPick) : arr; return lastPick = a[Math.floor(Math.random() * a.length)]; };   // 不連續說同一句
 
   const st = {
     running: false, gt: 0, target: 11, prof: CF.aiProfiles.normal, diff: 'normal',
@@ -2112,6 +2115,7 @@ TT.Match = (() => {
     TT.UI.score(st);
     FX.text({ x: 0, y: 0.35, z: 0 }, st.server === 0 ? `${CF.names.player} 先發球` : `${CF.names.opponent} 先發球`, '#1E5947', 22, 1.4);
     if (st.challenge && st.prof.assistLevel > 0 && CF.challenge.assist.showHint) say(CF.lines.assistHint, 2.6);
+    else if (st.challenge) say(CF.lines.challengeIntro, 2.6);
     else if (diff === 'boss' && !hintsOn()) say(CF.lines.bossIntro, 3.2);
     readyServe();
   }
@@ -2259,7 +2263,7 @@ TT.Match = (() => {
   }
   // 旋轉提示（顏色與標籤）：自動 = 魔王關閉，其他開啟
   function hintsOn() { const v = TT.Store.data.spinHint; return v === 'on' ? true : v === 'off' ? false : !st.prof.noHints; }
-  function say(text, dur = 1.8) { st.bubble = { text, t: 0, dur }; }
+  function say(text, dur = 2.2) { st.bubble = { text, t: 0, dur }; }
   function mood(m, dur) { st.ai.mood = m; st.ai.moodT = dur; st.ai.moodAge = 0; }
   function planServe() {
     const q = st.recent.slice(-6), blockRatio = q.length >= 3 ? q.filter(t => t === 'block').length / q.length : 0;
@@ -2553,9 +2557,9 @@ TT.WinCard = (() => {
 
 /* ===== 87_prize.js ===== */
 /* 87_prize.js：0:8 逆轉後的拆禮物
-   第一幕 信封：按下蠟封，讀一封信（文字在 CONFIG.challenge.letter，會帶入實際戰績）
-   第二幕 禮盒：往下拉緞帶，蝴蝶結跟著手指慢慢鬆開，盒蓋掀起
-   第三幕 水晶球：擦掉玻璃上的霜，線索一條一條出現，雪停了才看到禮物 */
+   第一幕 禮盒：往下拉緞帶，蝴蝶結跟著手指慢慢鬆開，盒蓋掀起
+   第二幕 水晶球：擦掉玻璃上的霜，線索一條一條出現，雪停了才看到禮物
+   第三幕 信封：按下蠟封，讀一封信（文字在 CONFIG.challenge.letter；信裡會提到禮物，所以放在揭曉之後） */
 TT.Prize = (() => {
   const CF = TT.CONFIG, A = TT.Audio, D = TT.Store.data;
   const $ = (id) => document.getElementById(id);
@@ -2618,7 +2622,7 @@ TT.Prize = (() => {
   function gold(x, y, n, sp, up = 0) { for (let i = 0; i < n; i++) { const a = Math.random() * TAU, v = sp * (0.3 + Math.random() * 0.9); dust.push({ x, y, vx: Math.cos(a) * v, vy: Math.sin(a) * v - up, t: 0, l: 1.1 + Math.random() * 1.8, r: 0.9 + Math.random() * 2.1, p: Math.random() * 6, c: ['#E3B459', '#F6DDA0', '#FFF6DC', '#CF9B3E'][i % 4] }); } }
   function drawDust(dt) { for (let i = dust.length - 1; i >= 0; i--) { const q = dust[i]; q.t += dt; if (q.t > q.l) { dust.splice(i, 1); continue; } q.vx *= 1 - 1.5 * dt; q.vy = q.vy * (1 - 1.3 * dt) + 42 * dt; q.x += (q.vx + Math.sin(q.t * 3 + q.p) * 10) * dt; q.y += q.vy * dt; const k = 1 - q.t / q.l; c.globalAlpha = k * (0.55 + 0.45 * Math.sin(q.t * 11 + q.p)); c.fillStyle = q.c; c.beginPath(); c.arc(q.x, q.y, q.r * U, 0, TAU); c.fill(); } c.globalAlpha = 1; }
 
-  // ---- 第二幕：禮盒 ----
+  // ---- 第一幕：禮盒 ----
   function boxGeo(yaw) {
     const ca = Math.cos(yaw), sa = Math.sin(yaw), cp = 0.93, sp = 0.36, s = U, ox = cx(), oy = boxY();
     return (x, y, z) => { const X = x * ca + z * sa, Z = -x * sa + z * ca, f = 900 / (900 - Z * cp - y * sp); return [ox + X * f * s, oy - (y * cp - Z * sp) * f * s]; };
@@ -2670,7 +2674,7 @@ TT.Prize = (() => {
     if (ribbon > 0.01) { c.save(); c.globalAlpha = ribbon; const q = P(-46, 78, h + 2); c.translate(q[0], q[1]); c.rotate(-0.16 + Math.sin(now * 1.1) * 0.03); c.scale(U, U); c.shadowColor = 'rgba(20,40,30,.35)'; c.shadowBlur = 8; c.shadowOffsetY = 3; c.fillStyle = '#FFFBF2'; c.beginPath(); c.roundRect ? c.roundRect(-27, -17, 54, 34, 5) : c.rect(-27, -17, 54, 34); c.fill(); c.shadowColor = 'transparent'; c.strokeStyle = '#D9BE86'; c.lineWidth = 1; c.strokeRect(-23.5, -13.5, 47, 27); c.fillStyle = '#7A5A2C'; c.textAlign = 'center'; c.textBaseline = 'middle'; c.font = '600 14px "Songti TC","Noto Serif TC","Times New Roman",serif'; c.fillText('for ' + CF.names.player, 0, 0.5); c.restore(); }
   }
 
-  // ---- 第三幕：水晶球 ----
+  // ---- 第二幕：水晶球 ----
   function buds(open) {
     // 充電盒與耳機（自行繪製）；單位以水晶球半徑 100 為準
     const g = (x0, y0, x1, y1, a, b) => { const q = c.createLinearGradient(x0, y0, x1, y1); q.addColorStop(0, a); q.addColorStop(1, b); return q; };
@@ -2744,17 +2748,15 @@ TT.Prize = (() => {
   // ---- 流程 ----
   function say(title, sub) { $('pzTitle').textContent = title; $('pzSub').textContent = sub || ''; const h = $('pzHead'); h.classList.remove('in'); void h.offsetWidth; h.classList.add('in'); }
   function go(s) { stage = s; T = 0; root.dataset.stage = s; }
-  function letterLines() {
-    const w = D.winInfo || demo, L = [];
-    if (w && w.score) L.push(`第 ${Math.max(1, D.challengeTries || w.tries || 1)} 次挑戰，從 0:8 追到 ${w.score[0]}:${w.score[1]}` + (w.maxRally >= 6 ? `，最長一球打了 ${w.maxRally} 拍。` : '。'));
-    return L.concat(CF.challenge.letter || []);
-  }
+  function record() { const w = D.winInfo || demo; return w && w.score ? `第 ${Math.max(1, D.challengeTries || w.tries || 1)} 次挑戰，追到 ${w.score[0]}:${w.score[1]}` : ''; }
+  let nextAt = 0;
   function startLetter() {
-    go('letter'); say('妳有一封信', '按一下蠟封打開'); const box = $('pzLines'); box.innerHTML = '';
-    const line = (t, k) => { const p = document.createElement('p'); p.textContent = t; if (k) p.className = k; p.style.transitionDelay = (0.9 + box.childElementCount * 0.55) + 's'; box.appendChild(p); };
-    line(`${CF.names.player}：`, 'to'); letterLines().forEach(t => line(t)); line(CF.challenge.letterFrom || '', 'from');
-    $('pzNext').style.transitionDelay = (1.2 + box.childElementCount * 0.55) + 's'; $('pzSealChar').textContent = CF.names.player.slice(0, 1);
-    $('pzEnv').className = 'pz-env'; $('pzPaper').className = 'pz-paper'; $('pzLetter').classList.remove('hidden');
+    if (stage !== 'done') return; A.click(); $('pzEnd').classList.add('hidden'); $('pzHead').classList.remove('big');
+    go('letter'); say('還有一封信', '按一下蠟封打開'); bell(783.99, 0.15, 0.06); bell(1046.5, 0.35, 0.06); const box = $('pzLines'), L = CF.challenge; box.innerHTML = '';
+    const line = (t, k) => { if (!t) return; const p = document.createElement('p'); p.textContent = t; if (k) p.className = k; p.style.transitionDelay = (0.9 + box.childElementCount * 0.55) + 's'; box.appendChild(p); };
+    line(L.letterTo, 'to'); (L.letter || []).forEach(t => line(t)); line(L.letterFrom, 'from');
+    const d = 1.2 + box.childElementCount * 0.55; nextAt = d + 1.2; $('pzNext').style.transitionDelay = d + 's'; $('pzSealChar').textContent = CF.names.player.slice(0, 1);
+    $('pzEnv').className = 'pz-env'; $('pzPaper').className = 'pz-paper'; $('pzPaper').scrollTop = 0; $('pzLetter').classList.remove('hidden');
   }
   function openLetter() {
     if (stage !== 'letter') return; A.unlock(); go('reading'); $('pzEnv').classList.add('broken'); paper(0.16); bell(783.99, 0.05, 0.07); TT.FX.vibrate(18);
@@ -2762,7 +2764,7 @@ TT.Prize = (() => {
     later(() => { $('pzEnv').classList.add('open'); paper(0.10); $('pzHead').classList.remove('in'); }, 420);
     later(() => { $('pzEnv').classList.add('gone'); $('pzPaper').classList.add('in'); paper(0.08); }, 1050);
   }
-  function startBox() { if (stage !== 'reading') return; A.click(); $('pzPaper').classList.add('out'); later(() => { $('pzLetter').classList.add('hidden'); go('box'); pull = pullTo = 0; note = 0; say('禮物來了', '拉住金色拉環，慢慢往下拉'); bell(659.25, 0, 0.07); bell(987.77, 0.14, 0.06); }, 420); }
+  function startBox() { const r = record(); go('box'); note = 0; const hint = () => say('禮物來了', '拉住金色拉環，慢慢往下拉'); if (r) { say('0:8 逆轉成功', r); later(() => { if (stage === 'box') hint(); }, 2200); } else hint(); bell(659.25, 0.15, 0.07); bell(987.77, 0.3, 0.06); }
   function untie() { if (stage !== 'box') return; pull = 1; go('opening'); $('pzHead').classList.remove('in'); TT.FX.vibrate([20, 40, 30]); [523.25, 659.25, 783.99, 1046.5].forEach((f, i) => bell(f, 0.5 + i * 0.10, 0.07)); later(() => gold(cx(), boxY() - 120 * U, 70, 210 * U, 90 * U), 700); later(startGlobe, 2700); }
   function startGlobe() { go('globe'); makeFrost(); clue = -1; rub = null; $('pzClue').innerHTML = ''; say('玻璃結霜了', '用手指擦開，看看裡面是什麼'); }
   function settle() {
@@ -2788,10 +2790,12 @@ TT.Prize = (() => {
       if (rise > 0) { if (!frost) makeFrost(); fog = 1; bud = 0; drawGlobe(cx(), gy, gk, dt); }
       if (sink < 1 && !clear) part(false);
     }
-    if (s === 'globe' || s === 'settle' || s === 'done') {
-      if (s === 'globe') fog = 0.93 - 0.05 * wiped / Math.max(1, cells.length); else { fx.a = Math.max(0, fx.a - dt * 1.6); fog = 0.88 * (1 - ease((s === 'settle' ? T : 9) / 2.3)); bud = s === 'done' ? 1 : ease((T - 1.9) / 1.3); }
+    const lt = s === 'letter' || s === 'reading';
+    if (s === 'globe' || s === 'settle' || s === 'done' || lt) {
+      if (s === 'globe') fog = 0.93 - 0.05 * wiped / Math.max(1, cells.length); else { fx.a = Math.max(0, fx.a - dt * 1.6); fog = 0.88 * (1 - ease((s === 'settle' ? T : 9) / 2.3)); bud = s !== 'settle' ? 1 : ease((T - 1.9) / 1.3); }
       swirl = Math.max(s === 'globe' ? 0.35 : 0, swirl - dt * (s === 'settle' ? 0.55 : 0.8));
-      drawGlobe(cx(), globeY() + (s === 'done' ? Math.sin(now * 1.2) * 2 : 0), 1, dt);
+      drawGlobe(cx(), globeY() + (s !== 'globe' && s !== 'settle' ? Math.sin(now * 1.2) * 2 : 0), 1, dt);
+      if (lt) { c.fillStyle = `rgba(248,240,229,${0.8 * (s === 'letter' ? ease(T / 0.6) : 1)})`; c.fillRect(0, 0, W, H); }   // 讀信時讓水晶球退到後面
     }
     drawDust(dt); drawSnow(dt, true);
   }
@@ -2801,15 +2805,15 @@ TT.Prize = (() => {
   cv.addEventListener('pointermove', (e) => { if (!drag || e.pointerId !== drag.id) return; if (stage === 'box') { pullTo = clamp(drag.from + (e.clientY - drag.y) / (150 * U)); const n = Math.floor(pullTo * 8); if (n > note) { note = n; bell(SCALE[Math.min(7, n - 1)], 0, 0.06, 0.9); TT.FX.vibrate(6); } if (pullTo >= 0.98) { drag = null; untie(); } } else if (stage === 'globe') wipe(e.clientX, e.clientY); });
   const up = (e) => { if (!drag || e.pointerId !== drag.id) return; const tap = Math.abs(e.clientY - drag.y) < 8; drag = null; rub = null; rubStop(); if (stage === 'box') { if (pullTo > 0.72) untie(); else if (tap) { $('pzSub').textContent = '按住拉環，往下拉'; } } };
   cv.addEventListener('pointerup', up); cv.addEventListener('pointercancel', up);
-  $('pzSeal').onclick = openLetter; $('pzNext').onclick = startBox; $('pzAccept').onclick = close; $('prizeCloseBtn').onclick = close;
-  $('pzReplay').onclick = () => { A.click(); reset(); startLetter(); };
+  $('pzSeal').onclick = openLetter; $('pzNext').onclick = () => { if (stage === 'reading' && T > nextAt) { A.click(); close(); } }; $('pzAccept').onclick = startLetter; $('prizeCloseBtn').onclick = close;
+  $('pzReplay').onclick = () => { A.click(); reset(); startBox(); };
   window.addEventListener('resize', () => { if (running) resize(); });
 
-  function reset() { timers.forEach(clearTimeout); timers = []; dust = []; frost = null; fx = null; drag = null; rub = null; fog = 1; bud = 0; swirl = 0.6; pull = pullTo = 0; $('pzEnd').classList.add('hidden'); $('pzHead').classList.remove('big'); $('pzClue').classList.remove('in'); }
+  function reset() { $('pzLetter').classList.add('hidden'); timers.forEach(clearTimeout); timers = []; dust = []; frost = null; fx = null; drag = null; rub = null; fog = 1; bud = 0; swirl = 0.6; pull = pullTo = 0; $('pzEnd').classList.add('hidden'); $('pzHead').classList.remove('big'); $('pzClue').classList.remove('in'); }
   function open(done, sample) {
     demo = sample || null;                                                 // 試玩版直接看禮物時的範例戰績
     TT.BGM.hold(true); onDone = typeof done === 'function' ? done : null; root.classList.remove('hidden'); $('prizeCloseBtn').classList.toggle('hidden', !D.prizeRevealed);
-    reset(); makeSnow(); makeInner(); resize(); if (!running) { running = true; last = 0; raf = requestAnimationFrame(frame); } startLetter(); bell(783.99, 0.15, 0.06); bell(1046.5, 0.35, 0.06);
+    reset(); makeSnow(); makeInner(); resize(); if (!running) { running = true; last = 0; raf = requestAnimationFrame(frame); } startBox();
   }
   function close() { TT.BGM.hold(false); running = false; cancelAnimationFrame(raf); rubStop(); reset(); root.classList.add('hidden'); if (onDone) { const f = onDone; onDone = null; f(); } }
   return { open, close, get stage() { return stage; } };
