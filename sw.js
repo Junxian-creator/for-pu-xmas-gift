@@ -1,7 +1,7 @@
 /* 離線快取：有網路就拿最新版，沒網路才用存下來的那份。
    只清理自己的舊快取，不會影響同一個帳號底下的其他遊戲 */
 const PREFIX = 'pu-xmas-tt-';
-const CACHE = PREFIX + 'm6.5';
+const CACHE = PREFIX + 'm6.6';
 const FILES = ['./', 'manifest.webmanifest', 'icon-192.png', 'icon-512.png', 'apple-touch-icon.png'];
 self.addEventListener('install', (e) => {
   e.waitUntil(caches.open(CACHE).then((c) => c.addAll(FILES)).then(() => self.skipWaiting()));
