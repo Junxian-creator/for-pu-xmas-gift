@@ -524,7 +524,9 @@ TT.CONFIG = {
     // 水晶球裡的獎品（注意：網站原始碼是公開的，懂程式的人打開原始碼就能提前看到）
     prizeName: 'AirPods 5',
     prizeVariant: '無線充電盒版',
-    prizeDesc: '聖誕節當天親手交給妳',
+    prizeDesc: '挑戰成功！現在就跟咪領禮物吧',   // 當面玩、贏了當場給
+    // 擦霜時寫在玻璃上的提示：還沒開始擦／擦到一半停下來
+    wipeHint: ['用手指擦擦看', '再多擦一點'],
   },
 
   // ===== 球拍收藏（只換外觀，不影響球路；名稱與說明可自行改） =====
@@ -552,6 +554,9 @@ TT.CONFIG = {
     rings: [0.09, 0.19, 0.31],   // 紅心 5 分、中圈 3 分、外圈 1 分（公尺）
     spreadX: 0.50, depth: [0.72, 1.08], goldRate: 0.2, feedDelay: 0.3,
   },
+
+  // ===== 收下禮物後的紀念圖（9:16 圖片；小卡文字沿用 challenge.noteCard） =====
+  giftCard: { toName: '最可愛生氣的噗', fromName: '最愛妳也最可愛的咪', fileName: '噗的聖誕禮物.jpg' },
 
   // ===== 0:8 勝利紀念卡（9:16 圖片） =====
   winCard: {
@@ -2535,22 +2540,26 @@ TT.WinCard = (() => {
     lines.forEach((l) => { text(l, 540, y, 38, '#3A3330', 600); y += 60; });
     // 禮物（刮開後才會寫出來，免得破梗）
     const H = CF.challenge;
-    text(D.prizeRevealed ? `兌換禮物：${H.prizeName}（${H.prizeVariant}）` : '禮物還藏在水晶球裡', 540, Math.max(y + 22, 1660), 36, '#A83D42', 800);
+    text(D.prizeRevealed ? `贏得禮物：${H.prizeName}（${H.prizeVariant}）` : '禮物還藏在水晶球裡', 540, Math.max(y + 22, 1660), 36, '#A83D42', 800);
     g.strokeStyle = 'rgba(120,96,70,.25)'; g.lineWidth = 2; g.beginPath(); g.moveTo(130, 1716); g.lineTo(950, 1716); g.stroke();
     text('To ' + C.toName, 130, 1782, 34, '#1E5947', 700, 'left'); text('From ' + C.fromName, 130, 1838, 34, '#1E5947', 700, 'left');
     text(D.challengeClearedAt || '', 950, 1838, 32, '#8A7A6A', 600, 'right');
     return cv;
   }
 
-  async function open(done) {
+  const inLine = / Line\//i.test(navigator.userAgent);
+  const tip = () => inLine ? '長按圖片存到相簿；如果沒反應，直接截圖也可以' : '長按圖片，就能存到相簿';
+  // pic：已經畫好的圖 { cv, name, alt }；不給就畫勝利紀念卡
+  async function open(done, pic) {
     onClose = done || null; file = null;
     $('winCard').classList.remove('hidden');
     $('winCardHint').textContent = '製作中…';
     try {
-      const cv = await draw();
+      const cv = pic ? pic.cv : await draw(), name = pic ? pic.name : '聖誕桌球逆轉勝.jpg';
+      $('winCardImg').alt = pic ? pic.alt : '0:8 逆轉成功勝利紀念卡'; $('btnCardClose').textContent = pic ? '完成' : '關閉';
       $('winCardImg').src = cv.toDataURL('image/jpeg', 0.92);
-      $('winCardHint').textContent = '長按圖片，就能存到相簿';
-      cv.toBlob((b) => { if (b) file = new File([b], '聖誕桌球逆轉勝.jpg', { type: 'image/jpeg' }); }, 'image/jpeg', 0.92);
+      $('winCardHint').textContent = tip();
+      cv.toBlob((b) => { if (b) file = new File([b], name, { type: 'image/jpeg' }); }, 'image/jpeg', 0.92);
     } catch (_) { $('winCardHint').textContent = '這個瀏覽器做不出圖片，換 Safari 或 Chrome 試試看'; }
   }
   async function save() {
@@ -2576,13 +2585,13 @@ TT.WinCard = (() => {
 TT.Prize = (() => {
   const CF = TT.CONFIG, A = TT.Audio, D = TT.Store.data;
   const $ = (id) => document.getElementById(id);
-  const root = $('prizeOverlay'), cv = $('prizeCv'), c = cv.getContext('2d');
+  const root = $('prizeOverlay'), cv = $('prizeCv'); let c = cv.getContext('2d');   // 畫紀念圖時會暫時換成另一張畫布
   const TAU = Math.PI * 2, clamp = (v, a = 0, b = 1) => Math.max(a, Math.min(b, v)), mix = (a, b, k) => a + (b - a) * k;
   const ease = (k) => { k = clamp(k); return k * k * (3 - 2 * k); }, out = (k) => 1 - Math.pow(1 - clamp(k), 3);
   const back = (k) => { k = clamp(k) - 1; return 1 + 2.2 * k * k * k + 1.2 * k * k; };
   let W = 0, H = 0, U = 1, bg = null, raf = 0, last = 0, running = false, onDone = null, timers = [];
   let stage = '', T = 0, now = 0, pull = 0, pullTo = 0, drag = null, note = 0, dust = [], snow = [], inner = [], swirl = 0, fog = 1, clue = -1, rub = null, bud = 0;
-  let demo = null, frost = null, fx = null, cells = [], wiped = 0;
+  let demo = null, frost = null, fx = null, cells = [], wiped = 0, lastRub = 0, hintA = 0;
   const later = (f, ms) => timers.push(setTimeout(f, ms));
 
   // ---- 聲音 ----
@@ -2732,13 +2741,33 @@ TT.Prize = (() => {
     g = c.createLinearGradient(0, 40, 0, 100); g.addColorStop(0, '#FFFFFF'); g.addColorStop(1, '#D3E2EA'); c.fillStyle = g; c.beginPath(); c.moveTo(-100, 52); c.quadraticCurveTo(0, 34, 100, 52); c.lineTo(100, 100); c.lineTo(-100, 100); c.fill();
     c.save(); c.translate(0, 14); c.scale(0.98, 0.98); buds(ease(bud * 1.3 - 0.3)); c.restore();
     for (const q of inner) { q.p += dt * (1 + swirl * 2); q.x += (Math.sin(q.p) * 6 + swirl * Math.cos(q.p * 0.9 + q.y * 0.05) * 130) * dt * q.v; q.y += (9 + swirl * Math.sin(q.p * 1.2 + q.x * 0.04) * 120) * dt * q.v; const d = Math.hypot(q.x, q.y); if (d > 97) { q.x *= -0.9; q.y = swirl > 0.3 ? -q.y * 0.9 : -80 * Math.random() - 10; } if (q.y > 62 && swirl < 0.3) q.y = -90 + Math.random() * 20; c.globalAlpha = 0.92; c.fillStyle = '#fff'; c.beginPath(); c.arc(q.x, q.y, q.r, 0, TAU); c.fill(); }
-    c.globalAlpha = 1; if (fog > 0) { g = c.createRadialGradient(0, 6, 10, 0, 6, 104); g.addColorStop(0, `rgba(246,250,252,${0.97 * fog})`); g.addColorStop(1, `rgba(226,238,245,${0.90 * fog})`); c.fillStyle = g; c.fillRect(-100, -100, 200, 200); }
+    c.globalAlpha = 1; if (fog > 0) { g = c.createRadialGradient(0, 6, 10, 0, 6, 104); g.addColorStop(0, `rgba(255,247,226,${0.97 * fog})`); g.addColorStop(1, `rgba(246,214,150,${0.95 * fog})`); c.fillStyle = g; c.fillRect(-100, -100, 200, 200); }
     c.restore();
     // 玻璃上的霜
     if (frost && fx.a > 0) { c.globalAlpha = fx.a; c.drawImage(frost, -100, -100, 200, 200); c.globalAlpha = 1; }
     // 玻璃光澤
     g = c.createRadialGradient(-20, -28, 40, 0, 0, 101); g.addColorStop(0, 'rgba(255,255,255,0)'); g.addColorStop(0.82, 'rgba(255,255,255,0)'); g.addColorStop(0.95, 'rgba(160,190,205,.34)'); g.addColorStop(1, 'rgba(110,145,165,.55)'); c.fillStyle = g; c.beginPath(); c.arc(0, 0, 100, 0, TAU); c.fill();
     c.fillStyle = 'rgba(255,255,255,.72)'; c.beginPath(); c.ellipse(-52, -56, 9, 25, 0.75, 0, TAU); c.fill(); c.fillStyle = 'rgba(255,255,255,.5)'; c.beginPath(); c.arc(-70, -26, 4, 0, TAU); c.fill(); c.strokeStyle = 'rgba(255,255,255,.55)'; c.lineWidth = 3; c.lineCap = 'round'; c.beginPath(); c.arc(0, 0, 90, 0.35, 1.05); c.stroke();
+    if (stage === 'globe' && T > 0.3) wipeGuide(dt);
+    c.restore();
+  }
+  // 擦霜提示：玻璃上的字、來回滑動的手指與擦痕，外圈金線是擦了多少；開始擦就淡出，停手 2.5 秒再出現
+  const guidePos = (t) => [Math.sin(t * 2.5) * 50, 20 + Math.sin(t * 1.25) * 13];
+  function wipeGuide(dt) {
+    const k = clamp(wiped / cells.length / 0.74), on = T > 0.7 && now - lastRub > (wiped ? 2.5 : 0); hintA = clamp(hintA + dt * (on ? 2 : -5));
+    c.lineCap = 'round'; c.lineWidth = 3.4; c.strokeStyle = 'rgba(201,154,69,.20)'; c.beginPath(); c.arc(0, 0, 106, 0, TAU); c.stroke();
+    if (k > 0) { c.strokeStyle = '#D9A94E'; c.beginPath(); c.arc(0, 0, 106, -Math.PI / 2, -Math.PI / 2 + TAU * k); c.stroke(); }
+    if (hintA <= 0) return;
+    const W2 = CF.challenge.wipeHint || [], txt = wiped ? W2[1] : W2[0]; c.save(); c.globalAlpha = ease(hintA);
+    // 擦痕
+    c.lineWidth = 21; for (let i = 16; i > 0; i--) { const a = guidePos(now - i * 0.045), b = guidePos(now - (i - 1) * 0.045); c.strokeStyle = `rgba(255,226,160,${0.10 + 0.75 * (1 - i / 17)})`; c.lineCap = i === 1 || i === 16 ? 'round' : 'butt'; c.beginPath(); c.moveTo(a[0], a[1]); c.lineTo(b[0], b[1]); c.stroke(); }
+    // 字
+    if (txt) { c.font = '700 19px "Songti TC","Noto Serif TC",Georgia,serif'; c.textAlign = 'center'; c.textBaseline = 'middle'; c.lineJoin = 'round'; c.lineWidth = 5; c.strokeStyle = 'rgba(255,255,255,.85)'; c.strokeText(txt, 0, -36); c.fillStyle = '#3E6C83'; c.fillText(txt, 0, -36); }
+    // 手指
+    const p = guidePos(now); c.translate(p[0], p[1]); const pl = (now * 1.2) % 1; c.lineWidth = 2; c.strokeStyle = `rgba(201,154,69,${0.8 * (1 - pl)})`; c.beginPath(); c.arc(0, 0, 7 + pl * 13, 0, TAU); c.stroke();
+    c.rotate(-0.26 + Math.cos(now * 2.5) * 0.08); c.shadowColor = 'rgba(40,70,90,.35)'; c.shadowBlur = 10; c.shadowOffsetY = 4;
+    const hand = () => { c.beginPath(); c.moveTo(-6, 0); c.arc(0, 0, 6, Math.PI, 0); c.lineTo(6, 20); c.quadraticCurveTo(11, 16, 14.5, 21.5); c.quadraticCurveTo(19.5, 18.5, 22.5, 24); c.quadraticCurveTo(28, 22, 29.5, 28); c.lineTo(29.5, 40); c.quadraticCurveTo(29, 52, 20, 56); c.lineTo(4, 56); c.quadraticCurveTo(-3, 53, -8, 44); c.lineTo(-15, 32); c.quadraticCurveTo(-17, 26, -11, 26); c.quadraticCurveTo(-8, 27, -6, 31); c.closePath(); };
+    hand(); c.fillStyle = '#FFFDF8'; c.fill(); c.shadowColor = 'transparent'; c.lineWidth = 2.2; c.lineJoin = 'round'; c.strokeStyle = '#5B4636'; c.stroke(); c.lineWidth = 1.6; c.beginPath(); c.moveTo(6, 20); c.lineTo(6, 30); c.moveTo(14.5, 22); c.lineTo(14.5, 31); c.moveTo(22.5, 24.5); c.lineTo(22.5, 32); c.stroke();
     c.restore();
   }
   function makeFrost() {
@@ -2754,6 +2783,7 @@ TT.Prize = (() => {
   function wipe(px, py) {
     const X = (px - cx()) / R(), Y = (py - globeY()) / R(), p = rub || { x: X, y: Y }, d = Math.hypot(X - p.x, Y - p.y), g = fx.g, n = fx.n, st = Math.max(1, Math.ceil(d / 0.06));
     for (let i = 1; i <= st; i++) { const x = mix(p.x, X, i / st), y = mix(p.y, Y, i / st), r = n * 0.115, k = g.createRadialGradient((x + 1) * n / 2, (y + 1) * n / 2, r * 0.45, (x + 1) * n / 2, (y + 1) * n / 2, r); k.addColorStop(0, 'rgba(0,0,0,1)'); k.addColorStop(1, 'rgba(0,0,0,0)'); g.fillStyle = k; g.beginPath(); g.arc((x + 1) * n / 2, (y + 1) * n / 2, r, 0, TAU); g.fill(); for (const q of cells) if (!q.hit && Math.hypot(q.x - x, q.y - y) < 0.19) { q.hit = true; wiped++; } }
+    if (X * X + Y * Y < 1.2) lastRub = now;
     rub = { x: X, y: Y }; rubSound(Math.min(0.07, d * 0.5)); swirl = Math.min(1, swirl + d * 0.25);
     const k = wiped / cells.length, L = CF.challenge.clues || [], want = Math.min(L.length - 1, Math.floor(k / 0.74 * (L.length + 0.4)) - 1);
     if (want > clue) { clue++; $('pzClue').innerHTML = ''; const a = document.createElement('small'), b = document.createElement('span'); a.textContent = `線索 ${clue + 1}／${L.length}`; b.textContent = L[clue]; $('pzClue').append(a, b); $('pzClue').classList.remove('in'); void $('pzClue').offsetWidth; $('pzClue').classList.add('in'); bell(SCALE[2 + clue], 0, 0.08, 1.6); bell(SCALE[4 + clue], 0.12, 0.05, 1.6); }
@@ -2781,7 +2811,7 @@ TT.Prize = (() => {
   }
   function startBox() { if (stage !== 'reading' || T < nextAt) return; A.click(); $('pzPaper').classList.add('out'); later(() => { $('pzLetter').classList.add('hidden'); go('box'); pull = pullTo = 0; note = 0; say('禮物來了', '拉住金色拉環，慢慢往下拉'); bell(659.25, 0, 0.07); bell(987.77, 0.14, 0.06); }, 420); }
   function untie() { if (stage !== 'box') return; pull = 1; go('opening'); $('pzHead').classList.remove('in'); TT.FX.vibrate([20, 40, 30]); [523.25, 659.25, 783.99, 1046.5].forEach((f, i) => bell(f, 0.5 + i * 0.10, 0.07)); later(() => gold(cx(), boxY() - 120 * U, 70, 210 * U, 90 * U), 700); later(startGlobe, 2700); }
-  function startGlobe() { go('globe'); makeFrost(); clue = -1; rub = null; $('pzClue').innerHTML = ''; say('玻璃結霜了', '用手指擦開，看看裡面是什麼'); }
+  function startGlobe() { go('globe'); makeFrost(); hintA = 0; clue = -1; rub = null; $('pzClue').innerHTML = ''; say('把霜擦掉', '手指在水晶球上來回擦，看看裡面是什麼'); }
   function settle() {
     if (stage !== 'globe') return; go('settle'); drag = null; rub = null; rubStop(); $('pzClue').classList.remove('in'); $('pzHead').classList.remove('in'); bell(1318.5, 0, 0.06, 2.2);
     later(() => { musicBox(); TT.FX.vibrate([30, 60, 50]); }, 1900);
@@ -2818,9 +2848,40 @@ TT.Prize = (() => {
   cv.addEventListener('pointermove', (e) => { if (!drag || e.pointerId !== drag.id) return; if (stage === 'box') { pullTo = clamp(drag.from + (e.clientY - drag.y) / (150 * U)); const n = Math.floor(pullTo * 8); if (n > note) { note = n; bell(SCALE[Math.min(7, n - 1)], 0, 0.06, 0.9); TT.FX.vibrate(6); } if (pullTo >= 0.98) { drag = null; untie(); } } else if (stage === 'globe') wipe(e.clientX, e.clientY); });
   const up = (e) => { if (!drag || e.pointerId !== drag.id) return; const tap = Math.abs(e.clientY - drag.y) < 8; drag = null; rub = null; rubStop(); if (stage === 'box') { if (pullTo > 0.72) untie(); else if (tap) { $('pzSub').textContent = '按住拉環，往下拉'; } } };
   cv.addEventListener('pointerup', up); cv.addEventListener('pointercancel', up);
-  $('pzSeal').onclick = openLetter; $('pzNext').onclick = startBox; $('pzAccept').onclick = () => { if (stage === 'done' && T > 3) { A.click(); close(); } }; $('prizeCloseBtn').onclick = close;
+  $('pzSeal').onclick = openLetter; $('pzNext').onclick = startBox; $('pzAccept').onclick = accept; $('prizeCloseBtn').onclick = close;
   $('pzReplay').onclick = () => { if (T < 3) return; A.click(); reset(); startLetter(); };
   window.addEventListener('resize', () => { if (running) resize(); });
+
+  // 收下禮物：先出現可以存的紀念圖，關掉圖才回到原本的畫面
+  function accept() {
+    if (stage !== 'done' || T <= 3) return; A.click(); let pic = null; try { pic = picture(); } catch (_) {}
+    const f = onDone; onDone = null; close(); if (pic) TT.WinCard.open(f, pic); else if (f) f();
+  }
+  // 1080×1920 的禮物紀念圖：水晶球、小卡、她的戰績與日期
+  function picture() {
+    const o = document.createElement('canvas'); o.width = 1080; o.height = 1920; const g = o.getContext('2d'), keep = [c, W, H, U, bud, fog, stage], C = CF.challenge, K = CF.giftCard, w = D.winInfo || demo || {};
+    const serif = '"Songti TC","Noto Serif TC","Source Han Serif TC","PMingLiU",Georgia,serif', sans = '-apple-system,"PingFang TC","Noto Sans TC","Microsoft JhengHei",sans-serif';
+    const text = (s, x, y, font, color, align = 'center') => { g.font = font; g.fillStyle = color; g.textAlign = align; g.textBaseline = 'alphabetic'; g.fillText(s, x, y, 940); };
+    try {
+      c = g; W = 1080; H = 1920; U = 2.77; bud = 1; fog = 0; stage = 'done'; paintBg(g);
+      let seed = 11; const rnd = () => (seed = seed * 16807 % 2147483647) / 2147483647; for (let i = 0; i < 70; i++) { g.fillStyle = `rgba(255,255,255,${0.4 + rnd() * 0.5})`; g.beginPath(); g.arc(rnd() * 1080, rnd() * 1920, 3 + rnd() * 7, 0, TAU); g.fill(); }
+      text(`MERRY CHRISTMAS ${w.year || new Date().getFullYear()}`, 540, 258, `700 32px ${sans}`, '#1E5947');
+      text(C.prizeName, 540, 372, `700 104px ${serif}`, '#3A3330'); text(C.prizeVariant || '', 540, 436, `700 40px ${sans}`, '#A87B32');
+      drawGlobe(540, 776, 0.86, 0);
+    } finally { [c, W, H, U, bud, fog, stage] = keep; }
+    // 小卡
+    const lines = (C.noteCard || []).flatMap((t, i, a) => t.split('\n').map((s) => ({ s, last: a.length > 1 && i === a.length - 1 }))), lh = 66, h = lines.length * lh + 70, top = 1392 - h / 2;
+    if (lines.length) {
+      g.save(); g.translate(540, top + h / 2); g.rotate(-0.012); g.shadowColor = 'rgba(96,68,44,.22)'; g.shadowBlur = 50; g.shadowOffsetY = 20; g.fillStyle = '#FFFDF8'; g.fillRect(-430, -h / 2, 860, h); g.shadowColor = 'transparent'; g.strokeStyle = 'rgba(201,160,90,.45)'; g.lineWidth = 3; g.strokeRect(-414, -h / 2 + 16, 828, h - 32);
+      lines.forEach((l, i) => text(l.s, 0, -h / 2 + 35 + lh * (i + 0.5) + 15, `${l.last ? 700 : 500} 42px ${serif}`, l.last ? '#8A6A3A' : '#463B34')); g.restore();
+    }
+    // 戰績
+    const r = record().replace('追到', `從 ${C.playerStartScore}:${C.oppStartScore} 追到`); if (r) text(r, 540, 1640, `800 42px ${sans}`, '#1E5947');
+    if (w.score) text(['maxRally', 'smashes', 'perfects'].map((k, i) => w[k] ? ['最長連拍', '扣殺得分', 'Perfect'][i] + ' ' + w[k] : '').filter(Boolean).join('　·　'), 540, 1700, `600 32px ${sans}`, '#7D6C5C');
+    g.strokeStyle = 'rgba(120,96,70,.28)'; g.lineWidth = 2; g.beginPath(); g.moveTo(110, 1744); g.lineTo(970, 1744); g.stroke();
+    text('To ' + K.toName, 110, 1804, `700 34px ${sans}`, '#1E5947', 'left'); text('From ' + K.fromName, 110, 1858, `700 34px ${sans}`, '#1E5947', 'left'); text(D.challengeClearedAt || new Date().toLocaleDateString('zh-TW'), 970, 1858, `600 32px ${sans}`, '#8A7A6A', 'right');
+    return { cv: o, name: K.fileName, alt: '聖誕禮物紀念圖' };
+  }
 
   function reset() { $('pzLetter').classList.add('hidden'); timers.forEach(clearTimeout); timers = []; dust = []; frost = null; fx = null; drag = null; rub = null; fog = 1; bud = 0; swirl = 0.6; pull = pullTo = 0; $('pzEnd').classList.add('hidden'); $('pzHead').classList.remove('big'); $('pzClue').classList.remove('in'); }
   function open(done, sample) {
@@ -2829,7 +2890,7 @@ TT.Prize = (() => {
     reset(); makeSnow(); makeInner(); resize(); if (!running) { running = true; last = 0; raf = requestAnimationFrame(frame); } startLetter();
   }
   function close() { TT.BGM.hold(false); running = false; cancelAnimationFrame(raf); rubStop(); reset(); root.classList.add('hidden'); if (onDone) { const f = onDone; onDone = null; f(); } }
-  return { open, close, get stage() { return stage; } };
+  return { open, close, picture, get stage() { return stage; } };
 })();
 
 /* ===== 88_bgm.js ===== */
