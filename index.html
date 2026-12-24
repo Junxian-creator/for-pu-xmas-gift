@@ -303,6 +303,7 @@ h3{font-size:13px;margin:14px 0 4px;color:var(--sub)}
   <div class="card glass" style="text-align:center">
     <h1 style="font-size:20px">先暫停一下</h1>
     <p>時間停住了，慢慢來。離開的話，這局進度不會保留。</p>
+    <label class="setrow" style="text-align:left;margin-bottom:12px"><b>聲音<small>音效和音樂</small></b><input type="checkbox" class="sw" id="pauseSound"></label>
     <button id="btnQuitNo" class="primary">繼續打</button>
     <div class="row2"><button id="btnPauseSettings" class="ghost">設定</button><button id="btnQuitYes" class="ghost">離開</button></div>
   </div>
@@ -1509,9 +1510,23 @@ TT.Audio = (() => {
     music();
   }
   function music() { if (TT.BGM) { TT.BGM.sync(); TT.GiftMusic.sync(); } }
-  // iPhone 接電話或切到別的 App 後聲音會被系統停掉：回到畫面或下一次點按時接回來
-  const wake = () => { if (ac && ac.state !== 'running' && !document.hidden) unlock(); };
-  document.addEventListener('visibilitychange', wake); document.addEventListener('pointerup', wake);
+  // iPhone 切到別的 App、鎖螢幕或接電話後，聲音可能卡住：系統仍回報播放中，其實已經沒聲音（WebKit bug 263627、276016）。
+  // 所以離開過畫面，就在回來後第一次點按時換一組全新的聲音，不相信系統回報的狀態。
+  let stale = false, watch = 0;
+  function rebuild() {
+    if (!ac) { unlock(); return; } const old = ac; stale = false;
+    if (TT.BGM) { TT.BGM.drop(); TT.GiftMusic.drop(); }
+    ac = master = null; try { old.close().catch(() => {}); } catch (_) {}
+    unlock(); check();
+  }
+  function check() {                                                        // 換好後確認時間真的有在走，沒有就等下一次點按再換一次
+    clearTimeout(watch); const c = ac, t = c ? c.currentTime : 0;
+    watch = setTimeout(() => { if (c && c === ac && !document.hidden && c.currentTime - t < 0.05) stale = true; }, 700);
+  }
+  function wake() { if (!ac || document.hidden) return; if (stale) rebuild(); else if (ac.state !== 'running') { unlock(); check(); } }
+  document.addEventListener('visibilitychange', () => { if (!ac) return; if (document.hidden) stale = true; else if (ac.state !== 'running') unlock(); });
+  window.addEventListener('pageshow', (e) => { if (e.persisted) stale = true; });
+  for (const n of ['pointerup', 'touchend', 'click', 'keydown']) window.addEventListener(n, wake, true);
   function setMuted(m) { muted = m; if (master) master.gain.value = m ? 0 : 0.8; }
   function env(g, t, a, peak, dec) { g.gain.setValueAtTime(0.0001, t); g.gain.exponentialRampToValueAtTime(peak, t + a); g.gain.exponentialRampToValueAtTime(0.0001, t + a + dec); }
   function tone(freq, freq2, dur, vol, type = 'sine', delay = 0) {
@@ -1528,7 +1543,7 @@ TT.Audio = (() => {
     s.connect(fl); fl.connect(g); g.connect(master); s.start(t); s.stop(t + dur + 0.05);
   }
   return {
-    unlock, setMuted, get muted() { return muted; }, get ctx() { return ac; },
+    unlock, rebuild, setMuted, get muted() { return muted; }, get ctx() { return ac; },
     // 給刮刮卡與背景音樂用的底層合成
     _tone(f1, f2, dur, type, vol, delay = 0) { tone(f1, f2 !== f1 ? f2 : 0, dur, vol, type, delay); },
     _noise(dur, f, vol, q = 1.6) { noise(dur, vol, 'bandpass', f, q); },
@@ -2636,7 +2651,8 @@ TT.Prize = (() => {
   function rubSound(v) {
     if (D.muted || !A.ctx) return;
     try {
-      if (!hiss) { const ac = A.ctx, b = ac.createBuffer(1, ac.sampleRate, ac.sampleRate), d = b.getChannelData(0); for (let i = 0; i < d.length; i++) d[i] = Math.random() * 2 - 1; const s = ac.createBufferSource(), f = ac.createBiquadFilter(), g = ac.createGain(); s.buffer = b; s.loop = true; f.type = 'bandpass'; f.frequency.value = 1500; f.Q.value = 0.7; g.gain.value = 0; s.connect(f); f.connect(g); g.connect(ac.destination); s.start(); hiss = { s, g }; }
+      if (hiss && hiss.ac !== A.ctx) hiss = null;                          // 聲音換過一組，舊的不能再用
+      if (!hiss) { const ac = A.ctx, b = ac.createBuffer(1, ac.sampleRate, ac.sampleRate), d = b.getChannelData(0); for (let i = 0; i < d.length; i++) d[i] = Math.random() * 2 - 1; const s = ac.createBufferSource(), f = ac.createBiquadFilter(), g = ac.createGain(); s.buffer = b; s.loop = true; f.type = 'bandpass'; f.frequency.value = 1500; f.Q.value = 0.7; g.gain.value = 0; s.connect(f); f.connect(g); g.connect(ac.destination); s.start(); hiss = { s, g, ac }; }
       hiss.g.gain.setTargetAtTime(v, A.ctx.currentTime, 0.05);
     } catch (_) {}
   }
@@ -3024,7 +3040,7 @@ TT.BGM = (() => {
         }
       }
       document.addEventListener("visibilitychange", sync);
-      return { sync, mood, hold(on) { held = on; sync(); } };   // hold：拆禮物時先停背景音樂，免得和鈴聲打架
+      return { sync, drop: stop, mood, hold(on) { held = on; sync(); } };   // hold：拆禮物時先停背景音樂，免得和鈴聲打架
     })();
 
 /* ===== 88_giftmusic.js ===== */
@@ -3079,7 +3095,7 @@ TT.GiftMusic = (() => {
   // tau：淡出的快慢（秒）；rewind：從第一句重新開始
   function mood(l, tau = 0.35, rewind = false) { level = l; if (rewind) pos = 0; try { if (want()) start(); else stop(tau); } catch (_) {} }
   document.addEventListener('visibilitychange', sync);
-  return { mood, sync, get level() { return level; }, get playing() { return !!timer; } };
+  return { mood, sync, drop: () => stop(0.05), get level() { return level; }, get playing() { return !!timer; } };
 })();
 
 /* ===== 89_tutorial.js ===== */
@@ -3209,14 +3225,14 @@ TT.UI = (() => {
   const SHEETS = ['help', 'quit', 'settings'];
   function isPaused(ignoreHidden) { return (!ignoreHidden && hidden) || SHEETS.some(id => !$(id).classList.contains('hidden')); }
   function playing() { return !!mode && mode.st.running; }
-  function openPause() { show('quit', true); }
+  function openPause() { $('pauseSound').checked = !ST.data.muted; show('quit', true); }
   function afterSheet() { if (playing() && !isPaused() && (TT.Target.active() || (mode === TT.Match && TT.Match.st.phase === 'flight'))) { resumeT = 0.9; banner('準備…'); } }
 
   // ---- 設定 ----
   const TOGGLES = { setDrama: 'drama', setRing: 'showRing', setBgm: 'bgmOn', setVib: 'vibrate', setPath: 'showPath' };
   function bindSettings() {
     for (const id in TOGGLES) $(id).onchange = (e) => { ST.data[TOGGLES[id]] = e.target.checked; ST.save(); A.click(); if (id === 'setBgm') TT.BGM.sync(); if (id === 'setVib') TT.FX.vibrate(20); };
-    $('setSound').onchange = (e) => { ST.data.muted = !e.target.checked; A.setMuted(ST.data.muted); ST.save(); TT.BGM.sync(); A.click(); };
+    $('setSound').onchange = $('pauseSound').onchange = (e) => { const on = e.target.checked; ST.data.muted = !on; A.setMuted(!on); ST.save(); $('setSound').checked = $('pauseSound').checked = on; if (on) A.rebuild(); else TT.BGM.sync(); A.click(); };   // 重新打開時順便換一組新的聲音
     $('setSens').oninput = (e) => { ST.data.sensitivity = +e.target.value; sensText(); };
     $('setSens').onchange = () => ST.save();
   }
