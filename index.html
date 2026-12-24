@@ -1145,11 +1145,14 @@ TT.Render = (() => {
      tilt = 拍面朝向（+1 後仰朝上＝切下旋、-1 前傾朝下＝刷上旋），dip = 身體蹲低多少
      拉球：身體蹲低、拍子從腰邊低處往上刷，收在臉前面
      切球：拍子從身側胸口高度、拍面後仰，短短往前下方送，收在比開始更低更靠近球網的位置（不會舉過頭）
-     推擋：短短往前推　扣殺：高高舉起往下壓（只有扣殺會舉過頭） */
+     推擋：短短往前推　扣殺：高高舉起往下壓（只有扣殺會舉過頭）
+     救球（lift）：伸手把球往上托，球會飛得又高又慢
+     對手的 move：{ type, t 擊球時刻, x/y/z 擊球點, t0 開始動作的時刻, from 開始時拍子在哪, amp 揮拍大小（力道、旋轉越強越大）, dir 出球左右方向（擊球後才有） } */
   const POSES = {
     loop:  { back: { x: -0.30, y: -0.22, z: -0.08 }, thru: { x: 0.22, y: 0.40, z: 0.10 }, ang: [-1.35, 0.55], open: [0.92, 0.60], tilt: [-0.5, -1], dip: [0.075, -0.015] },
     chop:  { back: { x: -0.20, y: 0.13, z: -0.12 }, thru: { x: 0.05, y: -0.13, z: 0.34 }, ang: [-0.95, -1.20], open: [0.62, 0.46], tilt: [1, 1], dip: [0.01, 0.03] },
     block: { back: { x: -0.03, y: 0.00, z: -0.05 }, thru: { x: 0.02, y: 0.04, z: 0.16 }, ang: [-0.15, -0.10], open: [1.00, 0.95], tilt: [0, -0.3], dip: [0, 0] },
+    lift:  { back: { x: -0.06, y: -0.12, z: -0.06 }, thru: { x: 0.02, y: 0.26, z: 0.10 }, ang: [-0.70, -0.45], open: [0.62, 0.55], tilt: [0.8, 0.8], dip: [0.05, 0.01] },
     smash: { back: { x: -0.34, y: 0.52, z: -0.12 }, thru: { x: 0.34, y: -0.12, z: 0.24 }, ang: [-0.80, 0.95], open: [0.95, 0.70], tilt: [0, -1], dip: [-0.03, 0.04] },
     // 發球：動作比對打小，但刷球方向一樣
     serveTop:  { back: { x: -0.22, y: -0.08, z: -0.12 }, thru: { x: 0.10, y: 0.22, z: 0.12 }, ang: [-1.25, 0.10], open: [0.90, 0.65], tilt: [-0.4, -1], dip: [0.03, 0] },
@@ -1162,12 +1165,17 @@ TT.Render = (() => {
     const idle = { x: px, y: 0.16, z: -HL - 0.10, ang: -0.25, open: 1, tilt: 0, dip: 0 };
     const mv = ai.move; if (!mv) return idle;
     const d = gt - mv.t, p = POSES[mv.type] || POSES.block;
-    if (d < -0.58 || d > 0.60) return idle;
+    if (d > 0.60) return idle;
+    // 準備時間不夠 0.58 秒時，把引拍壓縮在剩下的時間內；從上一個動作停下來的位置接過去，拍子不會瞬移
+    const t0 = mv.t0 == null ? mv.t - 0.58 : mv.t0, lead = Math.max(0.2, mv.t - t0), amp = mv.amp || 1;
+    const ready = mv.from ? {} : idle; if (mv.from) { const k0 = ease((gt - t0) / Math.min(0.26, lead * 0.5)); for (const q in idle) ready[q] = mix(mv.from[q], idle[q], k0); }
+    const start = -Math.min(0.58, lead), backAt = start * 0.52; if (d < start) return ready;
     const half = (v) => (v[0] + v[1]) / 2;
-    const hit = { x: V.clamp(mv.x, -0.9, 0.9), y: V.clamp(mv.y == null ? 0.18 : mv.y, 0.08, 0.5), z: Math.min(-HL + 0.15, mv.z == null ? -HL - 0.1 : mv.z), ang: half(p.ang), open: half(p.open), tilt: half(p.tilt), dip: half(p.dip) };
-    const at = (o, i) => ({ x: hit.x + o.x, y: Math.max(0.03, hit.y + o.y), z: hit.z + o.z, ang: p.ang[i], open: p.open[i], tilt: p.tilt[i], dip: p.dip[i] });
+    const hit = { x: V.clamp(mv.x, -1.35, 1.35), y: V.clamp(mv.y == null ? 0.18 : mv.y, 0.04, 1.2), z: Math.min(-HL + 0.95, mv.z == null ? -HL - 0.1 : mv.z), ang: half(p.ang), open: half(p.open), tilt: half(p.tilt), dip: half(p.dip) };
+    // 收拍跟著出球的左右方向走，再帶一點跨過身體的弧度
+    const at = (o, i) => ({ x: hit.x + (i && mv.dir != null ? o.x * 0.35 + V.clamp(mv.dir, -0.4, 0.4) * 0.75 : o.x) * amp, y: V.clamp(hit.y + o.y * amp, 0.03, Math.max(0.82, hit.y + 0.14)), z: hit.z + o.z * amp, ang: p.ang[i], open: p.open[i], tilt: p.tilt[i], dip: p.dip[i] });
     let a, b, k;
-    if (d < -0.13) { a = idle; b = at(p.back, 0); k = ease((d + 0.58) / 0.28); }
+    if (d < -0.13) { a = ready; b = at(p.back, 0); k = ease((d - start) / Math.max(0.05, Math.min(backAt, -0.13) - start)); }
     else if (d < 0) { a = at(p.back, 0); b = hit; k = (d + 0.13) / 0.13; k *= k; }
     else if (d < 0.15) { a = hit; b = at(p.thru, 1); k = 1 - Math.pow(1 - d / 0.15, 2); }
     else if (d < 0.34) return at(p.thru, 1);
@@ -1175,11 +1183,15 @@ TT.Render = (() => {
     const o = {}; for (const q in a) o[q] = mix(a[q], b[q], k);
     return o;
   }
+  const oppX = (ai) => V.clamp(ai.x, -0.95, 0.95);
+  function oppBase(ai) {
+    const paddleX = oppX(ai), base = proj({ x: V.clamp(paddleX + 0.36, -HW - 0.1, HW + 0.30), y: 0.02, z: -HL - 0.34 });
+    return { paddleX, base, u: base.s, spW: base.s * 0.92 };                        // u = 每公尺幾像素
+  }
+  const oppPose = (ai, gt) => swingPose(ai, oppX(ai), gt);
+  let armDy = 0;
   function drawOpponent(ai, bubble, t, gt) {
-    const paddleX = V.clamp(ai.x, -0.62, 0.62);
-    const bodyX = V.clamp(paddleX + 0.36, -HW - 0.1, HW + 0.1), z = -HL - 0.34;
-    const base = proj({ x: bodyX, y: 0.02, z });
-    const u = base.s;                                    // 每公尺幾像素
+    const { paddleX, base, u, spW } = oppBase(ai);
     const mood = ai.mood || 'neutral', mt = ai.moodAge || 0;
     const sd = ai.move ? gt - ai.move.t : 9, sw = Math.max(0, 1 - Math.abs(sd - 0.06) / 0.2);
     let dy = Math.sin(t * 4) * u * 0.004, tilt = 0, lean = sw * 0.07;
@@ -1189,7 +1201,7 @@ TT.Render = (() => {
     const img = faces[mood] && faces[mood].complete && faces[mood].naturalWidth ? faces[mood] : (faces.neutral && faces.neutral.complete && faces.neutral.naturalWidth ? faces.neutral : null);
     ctx.save();
     ctx.translate(base.x, base.y + dy); ctx.rotate(lean);
-    const spW = u * 0.92;
+    armDy = dy;
     let headTop;
     if (img) {
       const spH = spW * img.naturalHeight / img.naturalWidth;
@@ -1207,6 +1219,28 @@ TT.Render = (() => {
     if (mood === 'happy') { ctx.fillStyle = '#E5A93C'; for (let i = 0; i < 3; i++) { const a = mt * 3 + i * 2.1; sparkle(Math.cos(a) * spW * 0.42, headTop + u * 0.02 + Math.sin(a) * u * 0.03, u * (0.012 + (i % 2) * 0.006)); } }
     else if (mood === 'sad') { ctx.strokeStyle = 'rgba(86,120,160,0.55)'; ctx.lineWidth = 2; for (let i = -1; i <= 1; i++) { ctx.beginPath(); ctx.moveTo(i * u * 0.035, headTop - u * 0.02); ctx.lineTo(i * u * 0.035 + 2, headTop + u * 0.02 + Math.sin(mt * 4 + i) * 2); ctx.stroke(); } }
     ctx.restore();
+    if (oppPose(ai, gt || 0).z <= -HL) drawOppArm(ai, gt);
+    // 對話氣泡（避開記分板，放在頭旁邊）
+    if (bubble) {
+      const dur = bubble.dur || 1.8;
+      const k = bubble.t < 0.15 ? bubble.t / 0.15 : bubble.t > dur - 0.3 ? (dur - bubble.t) / 0.3 : 1;
+      ctx.save(); ctx.globalAlpha = Math.max(0, Math.min(1, k));
+      ctx.font = '700 13px -apple-system, "PingFang TC", "Noto Sans TC", sans-serif';
+      const w = Math.min(W * 0.62, ctx.measureText(bubble.text).width + 22);
+      let bx = base.x + spW * 0.35, by = base.y + headTop + u * 0.08;
+      if (bx + w > W - 8) bx = Math.max(8, base.x - spW * 0.35 - w);
+      if (H > W) by = Math.max(by, 128);                    // 不要疊到記分板
+      ctx.shadowColor = 'rgba(80,60,40,0.18)'; ctx.shadowBlur = 8;
+      roundRect(bx, by - 15, w, 30, 15, 'rgba(255,255,255,0.96)');
+      ctx.shadowBlur = 0; ctx.fillStyle = '#3A3330'; ctx.textAlign = 'left'; ctx.textBaseline = 'middle';
+      ctx.fillText(bubble.text, bx + 11, by, w - 22);
+      ctx.restore();
+    }
+  }
+  // 拍子伸進桌面上方時（接短球），手臂要在畫完桌子之後才畫，不然會被桌子蓋住
+  function drawOppReach(ai, gt) { if (oppPose(ai, gt || 0).z > -HL) drawOppArm(ai, gt); }
+  function drawOppArm(ai, gt) {
+    const { paddleX, base, u, spW } = oppBase(ai), dy = armDy;
     // 持拍手臂與球拍：引拍與揮拍依球種不同（讀旋轉的線索）
     const pose = swingPose(ai, paddleX, gt || 0);
     const shoulder = { x: base.x - spW * 0.33, y: base.y + dy + u * 0.01 };
@@ -1238,22 +1272,6 @@ TT.Render = (() => {
     blade(0, 0.95, 1.08, '#E8C89C'); blade(0, 0.85, 0.97, '#2B3330');
     blade(0, 0.85, 0.97, pose.tilt > 0 ? `rgba(214,228,222,${0.32 * pose.tilt})` : `rgba(0,0,0,${-0.30 * pose.tilt})`);
     ctx.fillStyle = '#F3CFAE'; ctx.beginPath(); ctx.arc(gx, gy, Math.max(3, u * 0.036), 0, 7); ctx.fill();
-    // 對話氣泡（避開記分板，放在頭旁邊）
-    if (bubble) {
-      const dur = bubble.dur || 1.8;
-      const k = bubble.t < 0.15 ? bubble.t / 0.15 : bubble.t > dur - 0.3 ? (dur - bubble.t) / 0.3 : 1;
-      ctx.save(); ctx.globalAlpha = Math.max(0, Math.min(1, k));
-      ctx.font = '700 13px -apple-system, "PingFang TC", "Noto Sans TC", sans-serif';
-      const w = Math.min(W * 0.62, ctx.measureText(bubble.text).width + 22);
-      let bx = base.x + spW * 0.35, by = base.y + headTop + u * 0.08;
-      if (bx + w > W - 8) bx = Math.max(8, base.x - spW * 0.35 - w);
-      if (H > W) by = Math.max(by, 128);                    // 不要疊到記分板
-      ctx.shadowColor = 'rgba(80,60,40,0.18)'; ctx.shadowBlur = 8;
-      roundRect(bx, by - 15, w, 30, 15, 'rgba(255,255,255,0.96)');
-      ctx.shadowBlur = 0; ctx.fillStyle = '#3A3330'; ctx.textAlign = 'left'; ctx.textBaseline = 'middle';
-      ctx.fillText(bubble.text, bx + 11, by, w - 22);
-      ctx.restore();
-    }
   }
   function sparkle(x, y, r) {
     ctx.beginPath(); ctx.moveTo(x, y - r); ctx.quadraticCurveTo(x, y, x + r, y); ctx.quadraticCurveTo(x, y, x, y + r); ctx.quadraticCurveTo(x, y, x - r, y); ctx.quadraticCurveTo(x, y, x, y - r); ctx.fill();
@@ -1464,7 +1482,7 @@ TT.Render = (() => {
 
   return {
     init, resize, fit, follow, perf, proj, cam, begin, get push() { return push; }, set push(v) { push = v; }, get lite() { return lite; }, set lite(v) { lite = v; resize(); }, get ctx() { return ctx; }, get W() { return W; }, get H() { return H; },
-    drawBackground, drawOpponent, drawTable, drawNet, drawMachine, drawShadow, drawTrail, drawBall, drawTimingRing, drawPaddle, drawBlade, drawTarget, drawPath, drawChip, drawInk, hexA, roundRect,
+    drawBackground, drawOpponent, drawOppReach, oppPose, drawTable, drawNet, drawMachine, drawShadow, drawTrail, drawBall, drawTimingRing, drawPaddle, drawBlade, drawTarget, drawPath, drawChip, drawInk, hexA, roundRect,
   };
 })();
 
@@ -2259,12 +2277,15 @@ TT.Match = (() => {
     if (roll < errP) { opts.scatter = pr.scatter * 3.5; opts.spinSkill = 0.4; }        // 被壓制：失誤
     else if (roll < errP + pr.popup * (threat * 0.5 + stretch)) { popup = true; type = 'block'; } // 勉強救回：機會球
     st.aiPlan = { t: st.gt + tHit, peakT: st.gt + pred.peak.t, pos: b.p, type, aim, power, opts, popup, stretch };
-    st.ai.move = { type, t: st.aiPlan.t, x: b.p.x, y: b.p.y, z: b.p.z };
+    const spinK = type === 'loop' || type === 'chop' ? boost - 1 : 0;
+    setMove(popup ? 'lift' : type, st.aiPlan.t, b.p, V.clamp(0.82 + power * 0.34 + spinK * 0.4, 0.8, 1.25));   // 力道、旋轉越強，動作越大
   }
+  // 開始新動作：記下拍子現在的位置，讓畫面從這裡接著動
+  function setMove(type, t, p, amp = 1) { const f = R.oppPose && R.oppPose(st.ai, st.gt); st.ai.move = { type, t, x: p.x, y: p.y, z: p.z, amp, t0: st.gt, from: f || null }; }
   function aiHit() {
     const ball = st.ball, pl = st.aiPlan, type = pl.type;
     const grade = S.timingGrade(st.gt - pl.peakT);
-    st.ai.foot = ball.p.x; st.ai.move = { type, t: st.gt, x: ball.p.x, y: ball.p.y, z: ball.p.z };
+    const mv = st.ai.move; st.ai.foot = ball.p.x; Object.assign(mv, { t: st.gt, x: ball.p.x, y: ball.p.y, z: ball.p.z });
     if (pl.popup) {
       const nb = S.feed(ball.p, CF.practice.feeds.high, 1);
       ball.v = nb.v; ball.w = nb.w;
@@ -2272,6 +2293,7 @@ TT.Match = (() => {
     } else {
       S.hit(ball, { type, power: pl.power }, grade, pl.aim, 1, pl.opts);
     }
+    mv.dir = ball.v.x / Math.max(1, Math.abs(ball.v.z));
     st.meta = { hitter: 1, serve: false, valid: false, type, grade };
     st.rally++;
     A.hit(type, grade, pl.power, true);
@@ -2290,10 +2312,10 @@ TT.Match = (() => {
     if (Math.random() < st.prof.adapt * Math.max(0, blockRatio - 0.35) * 1.6) key = 'back';
     st.servePlan = key;
     st.ai.foot = servePos(1).x;
-    st.ai.move = { type: key === 'top' ? 'serveTop' : key === 'back' ? 'serveBack' : 'serveFlat', t: st.gt + st.wait, x: servePos(1).x, y: 0.26, z: servePos(1).z };
+    setMove(key === 'top' ? 'serveTop' : key === 'back' ? 'serveBack' : 'serveFlat', st.gt + st.wait, servePos(1));
     if (Math.random() < 0.3) say(pick(CF.lines.serve));
   }
-  function aiServe() { doServe(1, st.servePlan, V.rand(-0.5, 0.5), V.rand(0.2, 0.3 + st.prof.aggression * 0.7), 0.6); }
+  function aiServe() { doServe(1, st.servePlan, V.rand(-0.5, 0.5), V.rand(0.2, 0.3 + st.prof.aggression * 0.7), 0.6); st.ai.move.dir = st.ball.v.x / Math.max(1, Math.abs(st.ball.v.z)); }
 
   // ---- 規則判定 ----
   function sideOf(z) { return z > 0 ? 0 : 1; }       // 0 = 我這側, 1 = 對手那側
@@ -2438,7 +2460,7 @@ TT.Match = (() => {
 
   function draw(now) {
     R.drawOpponent(st.ai, st.bubble, now, st.gt);
-    R.drawTable(FX.pulseV); FX.under(R);
+    R.drawTable(FX.pulseV); R.drawOppReach(st.ai, st.gt); FX.under(R);
     const ball = st.ball;
     const behind = ball && ball.p.z < 0;
     if (ball && behind) drawBall(ball);
