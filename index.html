@@ -277,7 +277,7 @@ h3{font-size:13px;margin:14px 0 4px;color:var(--sub)}
     <div class="lbl">分制</div>
     <div id="segTarget" class="seg"><button data-v="5">5 分</button><button data-v="11">11 分</button></div>
     <div class="lbl">對手難度</div>
-    <div id="segDiff" class="seg"><button data-v="easy">輕鬆</button><button data-v="normal">進階</button><button data-v="boss">魔王</button></div>
+    <div id="segDiff" class="seg"><button data-v="easy">輕鬆</button><button data-v="normal">進階</button><button data-v="boss">魔王</button><button data-v="legend">傳說</button></div>
     <p id="diffNote" style="margin:0 0 4px;font-size:13px;color:var(--ink)"></p>
     <p id="recordLine" style="margin:0 0 14px;font-size:13px"></p>
     <button id="btnGo" class="primary">開始比賽</button>
@@ -421,10 +421,16 @@ TT.CONFIG = {
      這就是「讀旋轉選打法」的核心：選錯打法，來球旋轉會讓出球角度跑掉（掛網或出界） */
   shots: {
     block: { label: '推擋', color: '#DDD4C4', speed: [5.8, 7.6], spin: 20,  depth: [0.82, 1.12], absorbTop: 0.86, absorbBack: 0.05, scatter: 0.8 },
-    loop:  { label: '拉球', color: '#E5A93C', speed: [7.2, 10.2], spin: 120, depth: [0.88, 1.20], absorbTop: 0.80, absorbBack: 0.90, scatter: 1.0 },
-    chop:  { label: '切球', color: '#56A9D4', speed: [4.6, 6.0], spin: -90, spinRange: [0.55, 1.6], depth: [0.55, 1.02], absorbTop: 0.42, absorbBack: 0.90, scatter: 0.9 },
+    loop:  { label: '拉球', color: '#E5A93C', speed: [7.2, 10.2], spin: 120, spinRange: [0.62, 1.7], depth: [0.88, 1.20], absorbTop: 0.80, absorbBack: 0.90, scatter: 1.0 },
+    chop:  { label: '切球', color: '#56A9D4', speed: [4.6, 6.0], spin: -90, spinRange: [0.45, 1.8], depth: [0.55, 1.02], absorbTop: 0.42, absorbBack: 0.90, scatter: 0.9 },
     smash: { label: '扣殺', color: '#E46442', speed: [11.0, 14.0], spin: 35, depth: [0.78, 1.12], absorbTop: 0.94, absorbBack: 0.80, scatter: 1.0, minHeight: 0.27 },
   },
+  // 玩家滑動越快，刷球越重、轉速越高（spinRange 是最慢～最快的倍率）。對手的轉速範圍分開設定，調玩家手感不會影響對手強度
+  aiSpinRange: { loop: [0.8, 1.2], chop: [0.55, 1.6] },
+  spinTag: { weak: 0.72, strong: 1.15, heavy: 1.45 },   // 轉速倍率低於 weak 顯示「輕」、高於 strong「強轉」、高於 heavy「超轉」
+  heavySpin: [110, 190],                                // 來球轉速（rad/s）超過前者，對手開始吃不住，到後者最明顯
+  // 玩家的容錯：來球轉速超過 knee（rad/s）後，影響只再增加 slope 倍；soft = 滑最輕～最重時，來球旋轉的影響倍率
+  forgive: { knee: 140, slope: 0.5, soft: [0.8, 1.4] },
   spinError: 0.028,      // 每 1 rad/s 沒吃掉的旋轉，讓出球垂直速度偏多少（m/s）
   scatterBase: { vy: 0.10, ang: 0.022 }, // 基本手抖
 
@@ -466,16 +472,21 @@ TT.CONFIG = {
    * reactionErr：擊球時機誤差（秒）　smashChance：遇到高球時扣殺的機率　serveMix：發球比例 [平, 上旋, 下旋]
    * adapt：發現你一直用同一招（例如只會點一下推擋）時，改打下旋逼你換打法的程度　chopRate：平常打下旋切球的比例
    * footSpeed：跑位速度　wide：打多大角度　tactic：打你跑不到那邊的機率　stretchErr：被拉開時多出來的失誤率
+   * heavyErr／heavyPop：遇到強轉時多出來的失誤率／冒高球率　chopSkill：切上旋球時壓得住的程度（2 = 完全壓住；沒填就常切飛）
+   * smashH：球要多高才扣殺（公尺；沒填就用一般標準）
+   * punishWeak：抓住妳的推擋加重攻擊的程度　tire：回合超過 8 拍後，每拍多出來的失誤率
    * spinBoost：旋轉強度倍率　noHints：旋轉提示設為「自動」時，這個難度不顯示顏色與標籤 */
   // 連敗暗中放水：0:8 挑戰連輸 startAfterLosses 場後，下一場起每多輸一場對手再弱一階（最多 maxLevel 階），贏一場歸零
   challengeAssistStep: { errBase: 0.065, pressureK: 0.035, spinSkill: -0.06, spinBoost: -0.07, scatter: 0.05, smashChance: -0.08, aggression: -0.05, footSpeed: -0.05, wide: -0.045, misread: 0.02 },
 
   aiProfiles: {
     easy:   { label: '輕鬆', misread: 0.32, errBase: 0.2, pressureK: 0.34, popup: 0.50, scatter: 1.25, spinSkill: 0.85, aggression: 0.30, reactionErr: 0.085, smashChance: 0.25, serveMix: [0.7, 0.3, 0.0], adapt: 0.0, chopRate: 0.05, footSpeed: 0.6, wide: 0.12, tactic: 0.0, stretchErr: 0.35, spinBoost: 0.85 },
-    normal: { label: '進階', misread: 0.14, errBase: 0.06, pressureK: 0.11, popup: 0.25, scatter: 0.8, spinSkill: 1.3, aggression: 0.55, reactionErr: 0.060, smashChance: 0.55, serveMix: [0.35, 0.35, 0.30], adapt: 0.9, chopRate: 0.22, footSpeed: 0.8, wide: 0.3, tactic: 0.4, stretchErr: 0.3, spinBoost: 1.12 },
-    boss:   { label: '魔王', misread: 0.03, errBase: 0.01, pressureK: 0.055, popup: 0.1, scatter: 0.55, spinSkill: 1.6, aggression: 0.85, reactionErr: 0.030, smashChance: 0.95, serveMix: [0.15, 0.35, 0.5], adapt: 1.0, chopRate: 0.30, footSpeed: 1.1, wide: 0.38, tactic: 0.85, stretchErr: 0.18, spinBoost: 1.15, noHints: true },
+    normal: { label: '進階', misread: 0.14, errBase: 0.045, pressureK: 0.08, popup: 0.25, scatter: 0.8, chopSkill: 1.75, spinSkill: 1.3, aggression: 0.55, reactionErr: 0.060, smashChance: 0.55, serveMix: [0.35, 0.35, 0.30], adapt: 0.9, chopRate: 0.22, footSpeed: 0.8, wide: 0.3, tactic: 0.4, stretchErr: 0.3, spinBoost: 1.12 },
+    boss:   { label: '魔王', misread: 0.03, errBase: 0.01, pressureK: 0.05, popup: 0.085, scatter: 0.55, chopSkill: 1.8, spinSkill: 1.6, aggression: 0.85, reactionErr: 0.030, smashChance: 0.95, serveMix: [0.15, 0.35, 0.5], adapt: 1.0, chopRate: 0.30, footSpeed: 1.1, wide: 0.38, tactic: 0.85, stretchErr: 0.18, spinBoost: 1.15, noHints: true },
+    // 比魔王更難：切球壓得住、跑得快，看到推擋就猛攻，幾乎不送分；要靠強轉、變線和節奏才拿得到分
+    legend: { label: '傳說', misread: 0.01, errBase: 0.015, pressureK: 0.035, popup: 0.05, scatter: 0.5, spinSkill: 1.7, chopSkill: 2, aggression: 0.92, reactionErr: 0.026, smashChance: 1, serveMix: [0.1, 0.35, 0.55], adapt: 1.0, chopRate: 0.30, footSpeed: 1.2, wide: 0.34, tactic: 0.8, stretchErr: 0.16, spinBoost: 1.18, punishWeak: 1, tire: 0.002, smashH: 0.4, noHints: true },
     // 0:8 聖誕挑戰用：介於進階與魔王之間，但失誤多一點，讓逆轉有機會
-    challenge: { label: '聖誕挑戰', misread: 0.10, errBase: 0.08, pressureK: 0.12, popup: 0.3, scatter: 0.8, spinSkill: 1.35, aggression: 0.55, reactionErr: 0.055, smashChance: 0.55, serveMix: [0.35, 0.35, 0.30], adapt: 0.7, chopRate: 0.18, footSpeed: 0.85, wide: 0.28, tactic: 0.35, stretchErr: 0.3, spinBoost: 1.0 },
+    challenge: { label: '聖誕挑戰', misread: 0.10, errBase: 0.06, pressureK: 0.1, popup: 0.3, scatter: 0.8, spinSkill: 1.35, aggression: 0.55, reactionErr: 0.055, smashChance: 0.55, serveMix: [0.35, 0.35, 0.30], adapt: 0.7, chopRate: 0.18, footSpeed: 0.85, wide: 0.28, tactic: 0.35, stretchErr: 0.3, spinBoost: 1.0 },
   },
 
   /* 腳步：角色會自動跑位，但速度有限。被打到大角度又來不及回位時，擊球時機變窄、手比較抖 */
@@ -495,6 +506,7 @@ TT.CONFIG = {
     loseNormal: ['這次險勝一點點，敢不敢再來一局？', '我剛剛真的有認真揮拍喔！'],
     winChallenge: ['0:8 居然真的逆轉成功了！聖誕禮物確定歸妳，聖誕快樂！'],
     loseChallenge: ['差一點就逆轉了！再試一次，禮物就在前面等妳喔！'],
+    legendIntro: '魔王只是熱身，這次我認真了',
     bossIntro: '不給妳提示喔，看我的動作猜旋轉！',
     challengeIntro: '讓妳8分啦',   // 0:8 挑戰開場
     assistHint: '對手好像有點累了⋯⋯',
@@ -805,7 +817,7 @@ TT.Shots = (() => {
     let vh = V.lerp(S.speed[0], S.speed[1], shot.power) * M.speed;
     // 扣殺：擊球點越高才能殺越快（低球硬殺會飛出去，所以先限速）
     if (shot.type === 'smash') vh = Math.min(vh, V.lerp(8.5, S.speed[1], V.clamp((p.y - S.minHeight) / 0.30, 0, 1)));
-    const sr = S.spinRange || [0.8, 1.2];            // 滑越快，旋轉越強（切球差異最大）
+    const sr = opts.spinRange || S.spinRange || [0.8, 1.2];   // 滑越快，旋轉越強
     const spinMul = V.lerp(sr[0], sr[1], shot.power) * (opts.spinBoost || 1);
     const sol = P.solve(p, target, vh, S.spin * spinMul);
 
@@ -813,7 +825,10 @@ TT.Shots = (() => {
     const absorb = sIn > 0 ? S.absorbTop : S.absorbBack;
     const skill = opts.spinSkill == null ? 1 : opts.spinSkill;
     const absorbEff = 1 - (1 - absorb) * (2 - skill);
-    let dvy = CF.spinError * sIn * Math.max(0, 1 - Math.max(0, absorbEff)) * M.spin;
+    // 玩家：來球再轉，影響也有上限；滑得越輕，球越壓得住（對手不套用）
+    let sEff = sIn, soft = 1; const F = CF.forgive;
+    if (opts.spinSkill == null) { const a = Math.abs(sIn); if (a > F.knee) sEff = Math.sign(sIn) * (F.knee + (a - F.knee) * F.slope); if (shot.type !== 'block') soft = V.lerp(F.soft[0], F.soft[1], shot.power); }
+    let dvy = CF.spinError * sEff * soft * Math.max(0, 1 - Math.max(0, absorbEff)) * M.spin;
     // 力道越大，越不穩
     const sc = S.scatter * M.scatter * (0.75 + shot.power * 0.6) * (opts.scatter == null ? 1 : opts.scatter);
     dvy += V.gauss() * CF.scatterBase.vy * sc;
@@ -826,6 +841,10 @@ TT.Shots = (() => {
     ball.p = p;
     return { sIn, dvy, absorb, target, vh, spinMul, solvedOk: sol.ok };
   }
+
+  // 轉速等級：-1 輕、0 一般、1 強轉、2 超轉（只有拉球和切球有分）
+  function spinLevel(type, mul) { const G = CF.spinTag; return type !== 'loop' && type !== 'chop' ? 0 : mul >= G.heavy ? 2 : mul >= G.strong ? 1 : mul < G.weak ? -1 : 0; }
+  const spinTag = (type, mul) => ({ 2: '超轉', 1: '強轉', '-1': '輕' })[spinLevel(type, mul)] || '';
 
   // 發球機／對手回球：從 p 打到對側的指定區域
   function feed(p, f, dirSign = 1) {
@@ -893,6 +912,10 @@ TT.Shots = (() => {
 
   // 失誤原因 → 一句建議（練習場與對戰共用）
   function advise(kind, s) {
+    const tip = advise0(kind, s), late = { early: '，這球也打早了', late: '，這球也打晚了' }[s.grade];
+    return late && !/早|晚|高點/.test(tip) ? tip + late : tip;
+  }
+  function advise0(kind, s) {
     const up = s.sIn > 25, back = s.sIn < -25;
     if (kind === 'net') {
       if (back && s.type === 'block') return '這球是下旋，推擋會掛網：改用拉球或切球';
@@ -902,14 +925,15 @@ TT.Shots = (() => {
     if (kind === 'side') return '角度太斜，滑直一點';
     if (s.stretch > 0.35) return '被拉開跑不到位，這種球先求穩、點一下就好';
     if (up && s.type === 'chop') return '這球是上旋，切會飛：點一下推擋最穩';
-    if (up && s.type === 'loop') return '這球是強上旋，硬拉容易飛：改用推擋';
+    if (up && s.type === 'loop') return s.sIn > 120 ? '這球很轉，大力拉會飛：滑輕一點，或點一下推擋' : '這球是上旋，拉球要滑輕一點，或改用推擋';
+    if (up && s.type === 'block' && s.grade !== 'early' && s.grade !== 'late') return '這球很轉，等綠圈對準最高點再點';
     if (s.type === 'smash') return '扣殺太大力，滑慢一點';
     if (s.grade === 'early') return '打太早，球還在往上竄';
     if (s.grade === 'late') return '打太晚，抓最高點再揮';
     return '力道太大，滑慢一點';
   }
 
-  return { advise, classify, aimX, timingGrade, hit, feed, serve };
+  return { advise, spinLevel, spinTag, classify, aimX, timingGrade, hit, feed, serve };
 })();
 
 /* ===== 30_render.js ===== */
@@ -1143,18 +1167,19 @@ TT.Render = (() => {
   const faces = {};
   if (TT.OPP_FACE_SRC) for (const k in TT.OPP_FACE_SRC) { const im = new Image(); im.decoding = 'async'; im.src = TT.OPP_FACE_SRC[k]; faces[k] = im; }
   /* 對手揮拍姿勢：back = 引拍位置、thru = 收拍位置（相對擊球點，公尺），ang = 拍子方向，open = 拍面看起來多扁（越小越平）
+     side = 露出哪一面膠皮（+1 正手紅、-1 反手黑），lean = 身體往哪邊傾，body = 身體橫移多少（公尺）
      tilt = 拍面朝向（+1 後仰朝上＝切下旋、-1 前傾朝下＝刷上旋），dip = 身體蹲低多少
      拉球：身體蹲低、拍子從腰邊低處往上刷，收在臉前面
      切球：拍子從身側胸口高度、拍面後仰，短短往前下方送，收在比開始更低更靠近球網的位置（不會舉過頭）
-     推擋：短短往前推　扣殺：高高舉起往下壓（只有扣殺會舉過頭）
+     推擋：反手擋在身體前面，拍頭朝另一邊、露出黑色膠皮，只短短往前送　扣殺：高高舉起往下壓（只有扣殺會舉過頭）
      救球（lift）：伸手把球往上托，球會飛得又高又慢
      對手的 move：{ type, t 擊球時刻, x/y/z 擊球點, t0 開始動作的時刻, from 開始時拍子在哪, amp 揮拍大小（力道、旋轉越強越大）, dir 出球左右方向（擊球後才有） } */
   const POSES = {
-    loop:  { back: { x: -0.30, y: -0.22, z: -0.08 }, thru: { x: 0.22, y: 0.40, z: 0.10 }, ang: [-1.35, 0.55], open: [0.92, 0.60], tilt: [-0.5, -1], dip: [0.075, -0.015] },
-    chop:  { back: { x: -0.20, y: 0.13, z: -0.12 }, thru: { x: 0.05, y: -0.13, z: 0.34 }, ang: [-0.95, -1.20], open: [0.62, 0.46], tilt: [1, 1], dip: [0.01, 0.03] },
-    block: { back: { x: -0.03, y: 0.00, z: -0.05 }, thru: { x: 0.02, y: 0.04, z: 0.16 }, ang: [-0.15, -0.10], open: [1.00, 0.95], tilt: [0, -0.3], dip: [0, 0] },
+    loop:  { back: { x: -0.33, y: -0.16, z: -0.10 }, thru: { x: 0.22, y: 0.42, z: 0.10 }, ang: [-1.55, 0.55], open: [0.92, 0.60], tilt: [-0.5, -1], dip: [0.105, -0.025], lean: [-0.15, 0.13], body: [0.02, 0] },
+    chop:  { back: { x: -0.20, y: 0.13, z: -0.12 }, thru: { x: 0.05, y: -0.13, z: 0.34 }, ang: [-0.95, -1.20], open: [0.62, 0.46], tilt: [1, 1], dip: [0.01, 0.03], lean: [0.02, 0.05] },
+    block: { back: { x: 0.02, y: -0.01, z: -0.09 }, thru: { x: 0.01, y: 0.03, z: 0.15 }, ang: [1.15, 1.05], open: [0.96, 0.92], tilt: [0, -0.3], dip: [0.015, 0.01], side: [-1, -1], body: [-0.13, -0.13] },
     lift:  { back: { x: -0.06, y: -0.12, z: -0.06 }, thru: { x: 0.02, y: 0.26, z: 0.10 }, ang: [-0.70, -0.45], open: [0.62, 0.55], tilt: [0.8, 0.8], dip: [0.05, 0.01] },
-    smash: { back: { x: -0.34, y: 0.52, z: -0.12 }, thru: { x: 0.34, y: -0.12, z: 0.24 }, ang: [-0.80, 0.95], open: [0.95, 0.70], tilt: [0, -1], dip: [-0.03, 0.04] },
+    smash: { back: { x: -0.34, y: 0.52, z: -0.12 }, thru: { x: 0.34, y: -0.12, z: 0.24 }, ang: [-0.80, 0.95], open: [0.95, 0.70], tilt: [0, -1], dip: [-0.03, 0.04], lean: [-0.10, 0.14] },
     // 發球：動作比對打小，但刷球方向一樣
     serveTop:  { back: { x: -0.22, y: -0.08, z: -0.12 }, thru: { x: 0.10, y: 0.22, z: 0.12 }, ang: [-1.25, 0.10], open: [0.90, 0.65], tilt: [-0.4, -1], dip: [0.03, 0] },
     serveBack: { back: { x: -0.17, y: 0.17, z: -0.12 }, thru: { x: 0.08, y: -0.13, z: 0.20 }, ang: [-0.85, -1.25], open: [0.56, 0.32], tilt: [1, 1], dip: [0, 0.03] },
@@ -1163,7 +1188,7 @@ TT.Render = (() => {
   const ease = (k) => { k = Math.max(0, Math.min(1, k)); return k * k * (3 - 2 * k); };
   const mix = (a, b, k) => a + (b - a) * k;
   function swingPose(ai, px, gt) {
-    const idle = { x: px, y: 0.16, z: -HL - 0.10, ang: -0.25, open: 1, tilt: 0, dip: 0 };
+    const idle = { x: px, y: 0.16, z: -HL - 0.10, ang: -0.25, open: 1, tilt: 0, dip: 0, side: 1, lean: 0, body: 0 };
     const mv = ai.move; if (!mv) return idle;
     const d = gt - mv.t, p = POSES[mv.type] || POSES.block;
     if (d > 0.60) return idle;
@@ -1172,9 +1197,9 @@ TT.Render = (() => {
     const ready = mv.from ? {} : idle; if (mv.from) { const k0 = ease((gt - t0) / Math.min(0.26, lead * 0.5)); for (const q in idle) ready[q] = mix(mv.from[q], idle[q], k0); }
     const start = -Math.min(0.58, lead), backAt = start * 0.52; if (d < start) return ready;
     const half = (v) => (v[0] + v[1]) / 2;
-    const hit = { x: V.clamp(mv.x, -1.35, 1.35), y: V.clamp(mv.y == null ? 0.18 : mv.y, 0.04, 1.2), z: Math.min(-HL + 0.95, mv.z == null ? -HL - 0.1 : mv.z), ang: half(p.ang), open: half(p.open), tilt: half(p.tilt), dip: half(p.dip) };
+    const hit = { x: V.clamp(mv.x, -1.35, 1.35), y: V.clamp(mv.y == null ? 0.18 : mv.y, 0.04, 1.2), z: Math.min(-HL + 0.95, mv.z == null ? -HL - 0.1 : mv.z), ang: half(p.ang), open: half(p.open), tilt: half(p.tilt), dip: half(p.dip), side: p.side ? p.side[0] : 1, lean: p.lean ? half(p.lean) : 0, body: p.body ? half(p.body) : 0 };
     // 收拍跟著出球的左右方向走，再帶一點跨過身體的弧度
-    const at = (o, i) => ({ x: hit.x + (i && mv.dir != null ? o.x * 0.35 + V.clamp(mv.dir, -0.4, 0.4) * 0.75 : o.x) * amp, y: V.clamp(hit.y + o.y * amp, 0.03, Math.max(0.82, hit.y + 0.14)), z: hit.z + o.z * amp, ang: p.ang[i], open: p.open[i], tilt: p.tilt[i], dip: p.dip[i] });
+    const at = (o, i) => ({ x: hit.x + (i && mv.dir != null ? o.x * 0.35 + V.clamp(mv.dir, -0.4, 0.4) * 0.75 : o.x) * amp, y: V.clamp(hit.y + o.y * amp, 0.03, Math.max(0.82, hit.y + 0.14)), z: hit.z + o.z * amp, ang: p.ang[i], open: p.open[i], tilt: p.tilt[i], dip: p.dip[i], side: p.side ? p.side[i] : 1, lean: p.lean ? p.lean[i] : 0, body: p.body ? p.body[i] : 0 });
     let a, b, k;
     if (d < -0.13) { a = ready; b = at(p.back, 0); k = ease((d - start) / Math.max(0.05, Math.min(backAt, -0.13) - start)); }
     else if (d < 0) { a = at(p.back, 0); b = hit; k = (d + 0.13) / 0.13; k *= k; }
@@ -1185,20 +1210,20 @@ TT.Render = (() => {
     return o;
   }
   const oppX = (ai) => V.clamp(ai.x, -0.95, 0.95);
-  function oppBase(ai) {
-    const paddleX = oppX(ai), base = proj({ x: V.clamp(paddleX + 0.36, -HW - 0.1, HW + 0.30), y: 0.02, z: -HL - 0.34 });
+  function oppBase(ai, gt) {
+    const paddleX = oppX(ai), base = proj({ x: V.clamp(paddleX + 0.36 + swingPose(ai, paddleX, gt || 0).body, -HW - 0.1, HW + 0.30), y: 0.02, z: -HL - 0.34 });
     return { paddleX, base, u: base.s, spW: base.s * 0.92 };                        // u = 每公尺幾像素
   }
   const oppPose = (ai, gt) => swingPose(ai, oppX(ai), gt);
   let armDy = 0;
   function drawOpponent(ai, bubble, t, gt) {
-    const { paddleX, base, u, spW } = oppBase(ai);
+    const { paddleX, base, u, spW } = oppBase(ai, gt);
     const mood = ai.mood || 'neutral', mt = ai.moodAge || 0;
-    const sd = ai.move ? gt - ai.move.t : 9, sw = Math.max(0, 1 - Math.abs(sd - 0.06) / 0.2);
-    let dy = Math.sin(t * 4) * u * 0.004, tilt = 0, lean = sw * 0.07;
+    const body = swingPose(ai, paddleX, gt || 0);
+    let dy = Math.sin(t * 4) * u * 0.004, tilt = 0, lean = body.lean;
     if (mood === 'happy') { dy = -Math.abs(Math.sin(mt * 9)) * u * 0.025 * Math.max(0.35, 1 - mt * 0.45); tilt = Math.sin(mt * 9) * 0.06; }
     else if (mood === 'sad') { dy = u * 0.018; tilt = -0.13; lean = 0; }
-    dy += swingPose(ai, paddleX, gt || 0).dip * u;                                  // 拉球前蹲低、切球往前探
+    dy += body.dip * u;                                  // 拉球前蹲低、切球往前探
     const img = faces[mood] && faces[mood].complete && faces[mood].naturalWidth ? faces[mood] : (faces.neutral && faces.neutral.complete && faces.neutral.naturalWidth ? faces.neutral : null);
     ctx.save();
     ctx.translate(base.x, base.y + dy); ctx.rotate(lean);
@@ -1241,7 +1266,7 @@ TT.Render = (() => {
   // 拍子伸進桌面上方時（接短球），手臂要在畫完桌子之後才畫，不然會被桌子蓋住
   function drawOppReach(ai, gt) { if (oppPose(ai, gt || 0).z > -HL) drawOppArm(ai, gt); }
   function drawOppArm(ai, gt) {
-    const { paddleX, base, u, spW } = oppBase(ai), dy = armDy;
+    const { paddleX, base, u, spW } = oppBase(ai, gt), dy = armDy;
     // 持拍手臂與球拍：引拍與揮拍依球種不同（讀旋轉的線索）
     const pose = swingPose(ai, paddleX, gt || 0);
     const shoulder = { x: base.x - spW * 0.33, y: base.y + dy + u * 0.01 };
@@ -1267,10 +1292,12 @@ TT.Render = (() => {
     ctx.strokeStyle = '#F3CFAE'; ctx.lineWidth = Math.max(3.5, u * 0.055);
     ctx.beginPath(); ctx.moveTo(ex, ey); ctx.lineTo(gx, gy); ctx.stroke();
     // 拍面朝向：從玩家這邊看，傾斜的拍面會上下變扁。後仰時看得到下緣木邊、膠皮反光；前傾時木邊在上緣、膠皮變暗
-    const blade = (dy, w, h, f) => { ctx.save(); ctx.translate(pp.x, pp.y + dy); ctx.scale(1, pose.open); ctx.rotate(pose.ang); ctx.fillStyle = f; ctx.beginPath(); ctx.ellipse(0, 0, pr * w, pr * h, 0, 0, 7); ctx.fill(); ctx.restore(); };
+    // 正手是紅色膠皮、反手是黑色；換面時拍子側過來，會先變窄
+    const turn = Math.max(0.3, Math.min(1, Math.abs(pose.side) * 1.6)), rubber = pose.side > 0 ? '#B7413C' : '#2B3330';
+    const blade = (dy, w, h, f) => { ctx.save(); ctx.translate(pp.x, pp.y + dy); ctx.scale(1, pose.open); ctx.rotate(pose.ang); ctx.fillStyle = f; ctx.beginPath(); ctx.ellipse(0, 0, pr * w * turn, pr * h, 0, 0, 7); ctx.fill(); ctx.restore(); };
     ctx.save(); ctx.translate(pp.x, pp.y); ctx.scale(1, pose.open); ctx.rotate(pose.ang); ctx.fillStyle = '#C69C6D'; ctx.fillRect(-pr * 0.15, pr * 0.6, pr * 0.3, pr * 0.75); ctx.restore();
     blade(pose.tilt * pr * 0.17, 0.95, 1.08, '#B98A55');
-    blade(0, 0.95, 1.08, '#E8C89C'); blade(0, 0.85, 0.97, '#2B3330');
+    blade(0, 0.95, 1.08, '#E8C89C'); blade(0, 0.85, 0.97, rubber);
     blade(0, 0.85, 0.97, pose.tilt > 0 ? `rgba(214,228,222,${0.32 * pose.tilt})` : `rgba(0,0,0,${-0.30 * pose.tilt})`);
     ctx.fillStyle = '#F3CFAE'; ctx.beginPath(); ctx.arc(gx, gy, Math.max(3, u * 0.036), 0, 7); ctx.fill();
   }
@@ -1302,8 +1329,10 @@ TT.Render = (() => {
     }
   }
 
-  // 球：白球＋會轉的紋路（讓玩家看得到旋轉方向）
-  function drawBall(ball, phase, tint) {
+  // 紋路轉動的快慢跟著轉速走（放慢到看得清）
+  const spinRate = (w) => Math.min(5.6, 0.25 + w * 0.026);
+  // 球：白球＋會轉的紋路（讓玩家看得到旋轉方向）；lv = 玩家打出的強轉等級，球旁邊多幾道弧線
+  function drawBall(ball, phase, tint, lv = 0) {
     const s = proj(ball.p);
     const r = Math.max(4, s.s * PH.ballR * 1.45);
     // 光暈
@@ -1333,6 +1362,10 @@ TT.Render = (() => {
         ctx.beginPath(); ctx.moveTo(cxp - uy * half, cyp + ux * half); ctx.lineTo(cxp + uy * half, cyp - ux * half); ctx.stroke();
       }
       ctx.restore(); ctx.globalAlpha = 1;
+    }
+    if (lv > 0) {
+      const dir = ball.w.x < 0 ? 1 : -1; ctx.lineCap = 'round';
+      for (let k = 0; k <= lv; k++) { const a = phase * 2.6 * dir + k * Math.PI * 2 / (lv + 1), q = r * (1.55 + 0.12 * lv); ctx.strokeStyle = hexA(tint || '#C9BBA5', 0.8); ctx.lineWidth = Math.max(1.4, r * 0.22); ctx.beginPath(); ctx.arc(s.x, s.y, q, a, a + 1.15); ctx.stroke(); }
     }
     // 立體明暗：上方受光、下緣反射桌面的綠
     const sg = ctx.createRadialGradient(s.x - r * 0.3, s.y - r * 0.4, r * 0.3, s.x, s.y, r); sg.addColorStop(0, 'rgba(80,55,30,0)'); sg.addColorStop(0.75, 'rgba(80,55,30,.05)'); sg.addColorStop(1, 'rgba(60,60,40,.34)');
@@ -1481,7 +1514,7 @@ TT.Render = (() => {
     computeBasis();
   }
 
-  return {
+  return { spinRate,
     init, resize, fit, follow, perf, proj, cam, begin, get push() { return push; }, set push(v) { push = v; }, get lite() { return lite; }, set lite(v) { lite = v; resize(); }, get ctx() { return ctx; }, get W() { return W; }, get H() { return H; },
     drawBackground, drawOpponent, drawOppReach, oppPose, drawTable, drawNet, drawMachine, drawShadow, drawTrail, drawBall, drawTimingRing, drawPaddle, drawBlade, drawTarget, drawPath, drawChip, drawInk, hexA, roundRect,
   };
@@ -1556,6 +1589,7 @@ TT.Audio = (() => {
       else { tone(1000 * b, 720, 0.05, 0.42 * v); noise(0.03, 0.28 * v, 'bandpass', 2000, 2); }
       if (!far && grade === 'perfect') tone(1760, 0, 0.12, 0.12, 'sine', 0.02);
     },
+    brush(lv) { if (lv > 0) { noise(0.13 + lv * 0.05, 0.10 + lv * 0.07, 'bandpass', 3600 + lv * 700, 1.4, 0.015); tone(520, 900 + lv * 260, 0.12, 0.05 * lv, 'sine', 0.01); } },   // 強轉：多一聲刷球
     bat(ch) { if (ch) ch.forEach((f, i) => tone(f, 0, 0.16, 0.045, 'sine', 0.015 + i * 0.045)); },   // 球拍專屬音色（很輕）
     heart() { tone(72, 44, 0.14, 0.55, 'sine'); tone(64, 40, 0.16, 0.42, 'sine', 0.17); },                // 賽末點心跳
     whoosh() { noise(0.5, 0.22, 'lowpass', 520, 0.8); tone(190, 62, 0.8, 0.22, 'sine'); },               // 慢動作
@@ -1635,7 +1669,7 @@ TT.Input = (() => {
 /* 60_store.js：本機儲存（無痕模式／LINE 內建瀏覽器失敗時安靜略過） */
 TT.Store = (() => {
   const KEY = TT.CONFIG.storeKey;
-  const DEF = { muted: false, showHelp: true, practice: { top: [0, 0], back: [0, 0], flat: [0, 0], high: [0, 0] }, bestStreak: 0, record: { easy: [0, 0], normal: [0, 0], boss: [0, 0] }, matchTarget: 11, matchDiff: 'normal', maxRally: 0, bgmOn: true, sensitivity: 1, leftHand: false, showRing: true, view: 'fp', showPath: false, spinHint: 'auto', vibrate: true, drama: true, bat: 'classic', bats: {}, played: 0, perfects: 0, targetBest: 0, tutorialDone: false, challengeCleared: false, challengeClearedAt: '', winInfo: null, prizeRevealed: false, prizeRevealedAt: '', challengeLossStreak: 0, challengeTries: 0 };
+  const DEF = { muted: false, showHelp: true, practice: { top: [0, 0], back: [0, 0], flat: [0, 0], high: [0, 0] }, bestStreak: 0, record: { easy: [0, 0], normal: [0, 0], boss: [0, 0], legend: [0, 0] }, matchTarget: 11, matchDiff: 'normal', maxRally: 0, bgmOn: true, sensitivity: 1, leftHand: false, showRing: true, view: 'fp', showPath: false, spinHint: 'auto', vibrate: true, drama: true, bat: 'classic', bats: {}, played: 0, perfects: 0, targetBest: 0, tutorialDone: false, challengeCleared: false, challengeClearedAt: '', winInfo: null, prizeRevealed: false, prizeRevealedAt: '', challengeLossStreak: 0, challengeTries: 0 };
   let s = JSON.parse(JSON.stringify(DEF));
   try { const raw = localStorage.getItem(KEY); if (raw) { const o = JSON.parse(raw); s = Object.assign(s, o); s.practice = Object.assign(JSON.parse(JSON.stringify(DEF.practice)), o.practice || {}); s.record = Object.assign(JSON.parse(JSON.stringify(DEF.record)), o.record || {}); } } catch (_) {}
   function save() { try { localStorage.setItem(KEY, JSON.stringify(s)); } catch (_) {} }
@@ -1686,7 +1720,7 @@ TT.Bats = (() => {
     if (Object.values(r).some(x => x[0] > 0) || d.challengeCleared) got.candy = 1;
     if ((d.maxRally || 0) >= G.rallyNeed) got.snow = 1;
     if ((d.targetBest || 0) >= G.targetNeed) got.target = 1;
-    if (r.boss && r.boss[0] > 0) got.boss = 1;
+    if ((r.boss && r.boss[0] > 0) || (r.legend && r.legend[0] > 0)) got.boss = 1;
     if (d.challengeCleared) got.pu = 1;
     if (d.tutorialDone) got.corgi = 1;
     if ((d.perfects || 0) >= G.perfectNeed) got.rabbit = 1;
@@ -1906,14 +1940,14 @@ TT.Practice = (() => {
     const grade = S.timingGrade(dt);
     const aim = S.aimX(g, -1);
     const info = S.hit(ball, cls, grade, aim, -1);
-    st.shot = { ...cls, grade, info, feedKey: st.feedKey, dt };
+    st.shot = { ...cls, lv: S.spinLevel(cls.type, info.spinMul), grade, info, feedKey: st.feedKey, dt };
     st.state = 'return'; st.swing = 0.0001; st.swingType = cls.type;
     st.paddle = V.copy(ball.p);
     const shotCfg = CF.shots[cls.type];
     const gradeTxt = { perfect: 'Perfect', good: 'Good', early: '偏早', late: '偏晚' }[grade];
-    FX.text({ x: ball.p.x, y: ball.p.y + 0.12, z: ball.p.z - 0.05 }, `${gradeTxt} ${cls.type === 'chop' && info.spinMul > 1.3 ? '強轉' : cls.type === 'chop' && info.spinMul < 0.8 ? '輕' : ''}${shotCfg.label}`, grade === 'perfect' ? '#E5A93C' : '#3A3330', grade === 'perfect' ? 24 : 19);
+    FX.text({ x: ball.p.x, y: ball.p.y + 0.12, z: ball.p.z - 0.05 }, `${gradeTxt} ${S.spinTag(cls.type, info.spinMul)}${shotCfg.label}`, grade === 'perfect' ? '#E5A93C' : '#3A3330', grade === 'perfect' ? 24 : 19);
     FX.burst(ball.p, shotCfg.color, cls.type === 'smash' ? 18 : 9, cls.type === 'smash' ? 2.2 : 1.1);
-    A.hit(cls.type, grade, cls.power); FX.bat(ball.p, 9);
+    A.hit(cls.type, grade, cls.power); A.brush(st.shot.lv); FX.bat(ball.p, 9);
     FX.vibrate(cls.type === 'smash' ? 25 : 10);
     if (cls.type === 'smash') { FX.hitstop(0.06); FX.shake(9); }
     else if (grade === 'perfect') FX.hitstop(0.03);
@@ -1988,7 +2022,7 @@ TT.Practice = (() => {
     st.shootT += realDt;
     if (st.ball) {
       const w = Math.hypot(st.ball.w.x, st.ball.w.y, st.ball.w.z);
-      st.phase += realDt * Math.min(3.2, 0.4 + w * 0.022);   // 視覺轉速（放慢到看得清）
+      st.phase += realDt * R.spinRate(w);   // 視覺轉速（放慢到看得清）
       st.trail.push({ p: V.copy(st.ball.p), c: spinColor() });
       if (st.trail.length > 14) st.trail.shift();
     }
@@ -2027,7 +2061,7 @@ TT.Practice = (() => {
     R.drawShadow(ball);
     R.drawTrail(st.trail);
     const info = spinInfo();
-    const o = R.drawBall(ball, st.phase, info && info.color);
+    const o = R.drawBall(ball, st.phase, info && info.color, st.state === 'return' && st.shot ? st.shot.lv : 0);
     if (info && (st.state === 'incoming' || st.state === 'window') && TT.UI.showSpinChip()) R.drawChip(o.s.x, o.s.y - o.r - 18, info.label, info.color);
   }
 
@@ -2171,6 +2205,7 @@ TT.Match = (() => {
     FX.text({ x: 0, y: 0.35, z: 0 }, st.server === 0 ? `${CF.names.player} 先發球` : `${CF.names.opponent} 先發球`, '#1E5947', 22, 1.4);
     if (st.challenge && st.prof.assistLevel > 0 && CF.challenge.assist.showHint) say(CF.lines.assistHint, 2.6);
     else if (st.challenge) say(CF.lines.challengeIntro, 2.6);
+    else if (diff === 'legend') say(CF.lines.legendIntro, 3.2);
     else if (diff === 'boss' && !hintsOn()) say(CF.lines.bossIntro, 3.2);
     readyServe();
   }
@@ -2248,10 +2283,10 @@ TT.Match = (() => {
     if (grade === 'perfect') st.stats.perfects++;
     const sc = CF.shots[cls.type];
     const gradeTxt = { perfect: 'Perfect', good: 'Good', early: '偏早', late: '偏晚' }[grade];
-    const extra = cls.type === 'chop' && info.spinMul > 1.3 ? '強轉' : '';
+    const lv = S.spinLevel(cls.type, info.spinMul), extra = S.spinTag(cls.type, info.spinMul); st.meta.lv = lv;
     FX.text({ x: ball.p.x, y: ball.p.y + 0.12, z: ball.p.z - 0.05 }, `${gradeTxt} ${extra}${sc.label}`, grade === 'perfect' ? '#E5A93C' : '#3A3330', grade === 'perfect' ? 20 : 17, 0.7);
     FX.burst(ball.p, sc.color, cls.type === 'smash' ? 18 : 8, cls.type === 'smash' ? 2.2 : 1.1);
-    A.hit(cls.type, grade, cls.power); FX.bat(ball.p, 9); FX.vibrate(cls.type === 'smash' ? 25 : 10);
+    A.hit(cls.type, grade, cls.power); A.brush(lv); FX.bat(ball.p, 9); FX.vibrate(cls.type === 'smash' ? 25 : 10);
     if (cls.type === 'smash') { FX.hitstop(0.06); FX.shake(9); } else if (grade === 'perfect') FX.hitstop(0.03);
     afterHit(0);
   }
@@ -2271,31 +2306,35 @@ TT.Match = (() => {
     const stretch = reach(st.ai.foot, b.p.x, tHit, pr.footSpeed);
     // 你的球帶來的壓力：速度、旋轉、扣殺、角度
     const threat = V.clamp(Math.pow(vh / 6, 2) * 0.6 + Math.abs(sIn) / 140 + (m.type === 'smash' ? 0.6 : 0) + (m.type === 'chop' && m.spinMul > 1.3 ? 0.3 : 0) + (m.grade === 'perfect' ? 0.25 : 0), 0, 2);
+    const heavy = m.type === 'loop' || m.type === 'chop' ? V.clamp((Math.abs(sIn) - CF.heavySpin[0]) / (CF.heavySpin[1] - CF.heavySpin[0]), 0, 1) : 0;   // 強轉的球比較難處理
     // 選打法：讀旋轉＋觀察你的習慣
     const ratio = (k) => { const q = st.recent.slice(-6); return q.length >= 3 ? q.filter(t => t === k).length / q.length : 0; };
     const punishBlock = pr.adapt * Math.max(0, ratio('block') - 0.35) * 1.6;  // 你一直推擋 → 改打下旋
     const punishLoop = pr.adapt * Math.max(0, ratio('loop') - 0.5) * 2;       // 你一直拉球 → 改打強上旋
     let type, skill = pr.spinSkill, boost = pr.spinBoost;
     if (Math.random() < pr.misread) type = pick(pr.chopRate < 0.1 ? ['block', 'loop'] : ['block', 'loop', 'chop']);
-    else if (h >= CF.shots.smash.minHeight && Math.random() < pr.smashChance) type = 'smash';
+    else if (h >= (pr.smashH || CF.shots.smash.minHeight) && Math.random() < pr.smashChance) type = 'smash';
     else if (Math.random() < punishLoop) { type = 'loop'; boost *= 1.35; }
-    else if (Math.random() < punishBlock || Math.random() < pr.chopRate) { type = 'chop'; skill = Math.max(skill, 1.6); }
+    else if (Math.random() < punishBlock || Math.random() < pr.chopRate) { type = 'chop'; skill = pr.chopSkill || Math.max(skill, 1.6); }
     else if (sIn < -25) type = Math.random() < 0.6 + pr.aggression * 0.3 ? 'loop' : 'chop';
     else if (sIn > 25) type = Math.random() < 0.55 - pr.aggression * 0.25 ? 'block' : 'loop';
     else type = pick(['block', 'loop', 'loop']);
     if (pr.chopRate < 0.1 && type === 'chop' && Math.random() < 0.7) type = 'loop';
+    const easyBall = m.type === 'block' && !m.serve && sIn < 60 ? pr.punishWeak || 0 : 0;       // 妳只用推擋把球送回去 → 對手抓機會打更兇、更轉、角度更大
+    if (easyBall && type === 'block') type = 'loop';
+    if (type === 'loop') boost *= 1 + easyBall * 0.22;
     // 落點：越強的對手越常打你跑不到的那一邊
     const away = st.foot.x > 0.08 ? -1 : st.foot.x < -0.08 ? 1 : (Math.random() < 0.5 ? -1 : 1);
     const side = Math.random() < pr.tactic ? away : (Math.random() < 0.5 ? -1 : 1);
-    const aim = V.clamp(side * pr.wide + V.gauss() * 0.14, -0.62, 0.62);
-    const power = V.clamp(pr.aggression + V.gauss() * 0.15 - stretch * 0.35, 0.05, 1);
-    const errP = pr.errBase + pr.pressureK * threat + pr.stretchErr * stretch;
+    const aim = V.clamp(side * (pr.wide + easyBall * 0.12) + V.gauss() * 0.14, -0.62, 0.62);
+    const power = V.clamp(pr.aggression + easyBall * 0.15 + V.gauss() * 0.15 - stretch * 0.35, 0.05, 1);
+    const errP = pr.errBase + pr.pressureK * threat + pr.stretchErr * stretch + (pr.heavyErr == null ? pr.pressureK : pr.heavyErr) * heavy + (pr.tire || 0) * Math.max(0, st.rally - 8);   // tire：回合拉長，對手也會累
     const roll = Math.random();
-    const opts = { scatter: pr.scatter * (1 + stretch * 0.5), spinSkill: skill, spinBoost: boost };
+    const opts = { scatter: pr.scatter * (1 + stretch * 0.5), spinSkill: skill, spinBoost: boost, spinRange: CF.aiSpinRange[type] };
     let popup = false;
     if (roll < errP) { opts.scatter = pr.scatter * 3.5; opts.spinSkill = 0.4; }        // 被壓制：失誤
-    else if (roll < errP + pr.popup * (threat * 0.5 + stretch)) { popup = true; type = 'block'; } // 勉強救回：機會球
-    st.aiPlan = { t: st.gt + tHit, peakT: st.gt + pred.peak.t, pos: b.p, type, aim, power, opts, popup, stretch };
+    else if (roll < errP + pr.popup * (threat * 0.5 + stretch + heavy)) { popup = true; type = 'block'; } // 勉強救回：機會球
+    st.aiPlan = { t: st.gt + tHit, peakT: st.gt + pred.peak.t, pos: b.p, type, aim, power, opts, popup, stretch, ate: heavy > 0.25 && (popup || roll < errP) };
     const spinK = type === 'loop' || type === 'chop' ? boost - 1 : 0;
     setMove(popup ? 'lift' : type, st.aiPlan.t, b.p, V.clamp(0.82 + power * 0.34 + spinK * 0.4, 0.8, 1.25));   // 力道、旋轉越強，動作越大
   }
@@ -2308,10 +2347,11 @@ TT.Match = (() => {
     if (pl.popup) {
       const nb = S.feed(ball.p, CF.practice.feeds.high, 1);
       ball.v = nb.v; ball.w = nb.w;
-      FX.text({ x: ball.p.x, y: ball.p.y + 0.15, z: ball.p.z }, '勉強救回', '#8A7A6A', 15, 0.8);
+      if (!pl.ate) FX.text({ x: ball.p.x, y: ball.p.y + 0.15, z: ball.p.z }, '勉強救回', '#8A7A6A', 15, 0.8);
     } else {
       S.hit(ball, { type, power: pl.power }, grade, pl.aim, 1, pl.opts);
     }
+    if (pl.ate) FX.text({ x: ball.p.x, y: ball.p.y + 0.15, z: ball.p.z }, pl.popup ? '吃轉，冒高了！' : '吃轉了！', '#1E5947', 18, 0.9);   // 妳的旋轉起作用了
     mv.dir = ball.v.x / Math.max(1, Math.abs(ball.v.z));
     st.meta = { hitter: 1, serve: false, valid: false, type, grade };
     st.rally++;
@@ -2460,7 +2500,7 @@ TT.Match = (() => {
     if (st.ai.moodT > 0) { st.ai.moodT -= dt; st.ai.moodAge += dt; if (st.ai.moodT <= 0) st.ai.mood = 'neutral'; }
     if (st.ball) {
       const w = Math.hypot(st.ball.w.x, st.ball.w.y, st.ball.w.z);
-      st.phase3 += dt * Math.min(3.2, 0.4 + w * 0.022);
+      st.phase3 += dt * R.spinRate(w);
       if (st.phase === 'flight' || st.phase === 'point') { st.trail.push({ p: V.copy(st.ball.p), c: spinInfo().color }); if (st.trail.length > 14) st.trail.shift(); }
     }
   }
@@ -2498,7 +2538,7 @@ TT.Match = (() => {
   function drawBall(ball) {
     if (st.phase !== 'serveReady') { R.drawShadow(ball); R.drawTrail(st.trail); }
     const info = spinInfo();
-    const o = R.drawBall(ball, st.phase3, st.meta ? info.color : null);
+    const o = R.drawBall(ball, st.phase3, st.meta ? info.color : null, st.meta && st.meta.hitter === 0 ? st.meta.lv : 0);
     const m = st.meta;
     if (m && m.hitter === 1 && st.phase === 'flight' && info.label && TT.UI.showSpinChip()) R.drawChip(o.s.x, o.s.y - o.r - 18, info.label, info.color);
   }
@@ -3257,7 +3297,7 @@ TT.UI = (() => {
   function renderRecord() {
     const [w, l] = ST.data.record[ST.data.matchDiff] || [0, 0];
     $('recordLine').textContent = `${CF.aiProfiles[ST.data.matchDiff].label}戰績：${w} 勝 ${l} 敗`;
-    $('diffNote').textContent = { easy: '幾乎不出下旋，適合熱身。', normal: '會混下旋，一直用同一招會被針對。', boss: ST.data.spinHint === 'on' ? '會讀妳的球路，也會打妳跑不到的那一邊。' : '不顯示旋轉提示：看對手的揮拍動作和球的紋路來判斷。' }[ST.data.matchDiff];
+    $('diffNote').textContent = { easy: '幾乎不出下旋，適合熱身。', normal: '會混下旋，一直用同一招會被針對。', boss: ST.data.spinHint === 'on' ? '會讀妳的球路，也會打妳跑不到的那一邊。' : '不顯示旋轉提示：看對手的揮拍動作和球的紋路來判斷。', legend: '幾乎不送分，只把球推回去會被猛攻。用強轉和變線突破。' }[ST.data.matchDiff];
   }
   let lastMode = 'match';
   function startMatch() {
